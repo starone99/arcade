@@ -6,7 +6,7 @@
 
 | 게임 | 경로 | 장르 |
 |---|---|---|
-| 멍멍 생존단 | [`/duo/`](https://starone99.github.io/arcade/duo/) | 발도장 수집 액션 |
+| 용사 리트리버 | [`/duo/`](https://starone99.github.io/arcade/duo/) | 발도장 수집 액션 |
 | 카피바라 온천 마을 | [`/onsen/`](https://starone99.github.io/arcade/onsen/) | 3D 힐링 퍼즐, 100 스테이지 (three.js) |
 | 데굴데굴 귤 상자 | [`/roll/`](https://starone99.github.io/arcade/roll/) | 3D 굴리기 퍼즐, 100 스테이지 (three.js) |
 | 카피바라 이삿짐 | [`/pack/`](https://starone99.github.io/arcade/pack/) | 3D 짐싸기 퍼즐, 100 스테이지 (three.js) |
@@ -20,4 +20,4 @@
 
 기록은 브라우저 localStorage에 저장됩니다. `starone99.github.io` 아래 모든 저장소가 같은 저장 공간을 쓰므로, 키 앞에 게임 이름을 붙입니다 (예: `capy-onsen:v1`).
 
-멍멍 생존단 회귀 테스트는 저장소 루트에서 `python3 -m http.server` 실행 후 `/duo/tests/`를 열면 실행됩니다.
+용사 리트리버 회귀 테스트는 저장소 루트에서 `python3 -m http.server` 실행 후 `/duo/tests/`를 열면 실행됩니다.
