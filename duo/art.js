@@ -1,4 +1,4 @@
-import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=combatfeel1';
+import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=loot1';
 const ink='#172d30', cream='#fff3d7';
 function oval(c,x,y,a,b,color,stroke=true){
   c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fillStyle=color;c.fill();if(stroke)c.stroke();
@@ -11,7 +11,8 @@ function load(name){
   const image=new Image();image.src=new URL('./media/'+name+'.webp?v='+ (name==='motion'?'rehearsal1':'smile1'),import.meta.url);return image;
 }
 const cast=load('cast'),meadow=load('meadow'),motion=load('motion');
-export const artReady=Promise.all([cast.decode(),meadow.decode(),motion.decode()]);
+const loot=new Image();loot.src=new URL('./media/choice-icons.svg?v=loot1',import.meta.url);
+export const artReady=Promise.all([loot.decode(),cast.decode(),meadow.decode(),motion.decode()]);
 const cells={white:0,dog:1,ogu:2,shadow:2,dust:3,cat:4,poodle:5};
 function sprite(c,x,y,scale,type,lift=false,flip=false){
   if(!cast.naturalWidth)return;
@@ -239,6 +240,12 @@ export function paint(c,g,title=false){
     for(const delay of [.55,1.25]){const r=(g.intro-delay)*220;if(r>1&&r<500){c.strokeStyle='#ffdf83';c.beginPath();c.arc(360,128,r,0,2*Math.PI);c.stroke();}}
     if(g.role!==0)pose(c,0,0,g.role===2?303:360,282,88,false,0,1,true);
     if(g.role!==1)pose(c,1,0,g.role===2?400:360,290,98,false,0,1,true);c.restore();return;
+  }
+  if(!end)for(const drop of g.drops){
+    const bob=reducedMotion.matches?0:2*Math.sin((g.time-drop.at)*4);
+    oval(c,drop.x,drop.y+5,13,4,'#47634260',false);
+    oval(c,drop.x,drop.y-7+bob,15,15,'#fff5c8');
+    c.drawImage(loot,drop.id*32,0,32,32,drop.x-12,drop.y-19+bob,24,24);
   }
   for(const e of g.enemies){
     c.save();if(e.slowUntil>g.time)oval(c,e.x,e.y+7,12,3,'#9ddbe8',false);

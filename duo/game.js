@@ -1,6 +1,6 @@
 import {createMusic} from './music.js?v=1';
-import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,evolutions,road,traits,traitRank,relicEffect} from './engine.js?v=combatfeel1';
-import {paint,artReady} from './art.js?v=combatfeel1';
+import {createGame,step,upgrade,levelCost,relics,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,evolutions,road,traits,traitRank,relicEffect} from './engine.js?v=loot1';
+import {paint,artReady} from './art.js?v=loot1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -180,6 +180,10 @@ function start(kit=openingKit,role=openingRole){
   sync();
 }
 function sync(){
+  if(g.relics.length>(g.recordedRelics||0)){
+    for(const id of g.relics.slice(g.recordedRelics||0))remember(id);
+    g.recordedRelics=g.relics.length;
+  }
   music?.(musicScene());
   const state=title?'title':paused?'pause':g.phase==='ending'&&g.ending>=4.9?'reveal':g.phase;
   $('pause').hidden=title||!['intro','wave','boss'].includes(g.phase);
@@ -212,7 +216,7 @@ function sync(){
   $('meters').hidden=title;$('health').value=g.hp;$('xp').max=levelCost(g.level);$('xp').value=g.xp;
   if(state===screen)return;
   screen=state;clearInput();const panel=$('panel');
-  panel.className='panel';panel.hidden=!['choice','treasure','fork','lost','pause','reveal'].includes(state);
+  panel.className='panel';panel.hidden=!['choice','fork','lost','pause','reveal'].includes(state);
   if(panel.hidden)return;
   panel.replaceChildren();const h=document.createElement('h2'),p=document.createElement('p'),buttons=document.createElement('div');
   buttons.id='choices';panel.append(h,p,buttons);
@@ -235,11 +239,6 @@ function sync(){
   if(state==='fork'){
     h.textContent='다음 산책길';p.textContent='발도장 '+g.seals+'/3';
     trails.forEach((trail,i)=>button(trail.name+' · '+trailReward(g,i)+' · '+trail.hazard,()=>{chooseTrail(g,i);sync();},['meadow','wind','stars'][i]));
-  }
-  if(state==='treasure'){
-    h.textContent='기념품 선택';
-    p.textContent='발견한 기념품은 다음 판에 선택 가능';
-    for(const id of g.offers)button(relics[id][0]+' · '+relicEffect(g.role,id),()=>{takeRelic(g,id);remember(id);sync();},relicIcons[id]);
   }
   if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();},'play');
     const toggle=document.createElement('button');

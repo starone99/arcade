@@ -1,4 +1,4 @@
-import {createGame,step,upgrade,takeRelic,commandDog,camera,arena,pacing,huntQuota,trailReward,chooseTrail,traitRank,rankFor,walls} from '../engine.js';
+import {createGame,step,upgrade,commandDog,camera,arena,pacing,huntQuota,trailReward,chooseTrail,traitRank,rankFor,walls} from '../engine.js';
 import {paint,artReady,bossFrame} from '../art.js';
 const out=document.querySelector('#results'), failures=[];
 function check(condition){if(!condition)throw Error('예상과 다른 결과');}
@@ -90,7 +90,7 @@ test('산책길에서 실제 받을 보상 미리 보기',()=>{
   const g=game();check(trailReward(g,0)==='체력 가득');
   g.hp=9;check(trailReward(g,0)==='체력 +1');
   g.relics=[0,1,2,3,4,5,6];check(trailReward(g,2)==='기념품 모두 보유');
-  g.rank=1;check(trailReward(g,2)==='기념품 +1');
+  g.rank=1;check(trailReward(g,2)==='기념품 드롭');
 });
 test('시간이 지나도 대장 세 마리 격파 전에는 오구가 등장하지 않는다',()=>{
   const g=game();g.time=3600;step(g,dt);check(g.phase==='wave'&&!g.boss);
@@ -105,11 +105,16 @@ test('오구의 예고·착지·회복·패배 프레임',()=>{
   check(bossFrame(.4,1,false)===1 && bossFrame(.6,.05,false)===2);
   check(bossFrame(2,.3,false)===0 && bossFrame(2,.1,true)===3);
 });
-test('보물 선택 중 정지, 중복 방지, 돌진 기념품 효과',()=>{
-  const g=game();g.random=()=>0;g.level=2;g.phase='choice';upgrade(g,0);
-  check(g.phase==='treasure' && new Set(g.offers).size===3);const t=g.time;run(g,30);check(t===g.time);
-  takeRelic(g,5);check(g.phase==='treasure');takeRelic(g,0);takeRelic(g,0);check(g.relics.length===1);
-  step(g,dt,{dash:true});check(g.dash===2);g.phase='choice';g.level=5;upgrade(g,1);check(!g.offers.includes(0));
+test('처치 기념품 드롭은 전투를 멈추지 않고 접근해야 한 번 획득',()=>{
+  const g=game();g.random=()=>0;g.kills=7;const e=enemy(g,90,0);step(g,dt);
+  check(g.phase==='wave' && g.drops.length===1 && g.drops[0].x===e.x);
+  run(g,30);check(!g.relics.length);g.x=e.x;step(g,dt);step(g,dt);
+  check(g.relics.join()==='0' && !g.drops.length);step(g,dt,{dash:true});check(g.dash===2);
+});
+test('별무리 보상은 바닥에 남은 기념품과 중복되지 않는다',()=>{
+  const g=game();g.random=()=>0;
+  for(let i=0;i<2;i++){g.phase='fork';chooseTrail(g,2);}
+  check(g.drops.length===2 && g.drops[0].id!==g.drops[1].id && g.relics.length===0);
 });
 test('첫 치명타는 1 HP와 무적, 그 뒤에는 패배',()=>{
   const g=game();g.hp=1;enemy(g,1,100);g.claw=g.ball=100;step(g,dt);
@@ -166,7 +171,7 @@ test('수첩 도장 해금, 세 갈림길 보상과 중복 선택 방지',()=>{
   check([0,3,8,16].map(rankFor).join()==='0,1,2,3');
   for(let i=0;i<3;i++){const g=game();g.phase='fork';g.hp=4;chooseTrail(g,i);chooseTrail(g,i);
     check(g.trail===i && g.hp===(i===0?7:4) && g.recallBonus===(i===1?2:0));
-    if(i===2)check(g.phase==='treasure'&&g.offers.length===3);
+    if(i===2)check(g.phase==='wave'&&g.drops.length===1&&!g.relics.length);
   }
 });
 test('전사 검격과 마법사 마탄은 사거리와 수련 효과가 다르다',()=>{

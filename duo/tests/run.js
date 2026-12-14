@@ -21,7 +21,7 @@
     }
     const buttons=document.querySelectorAll('#choices button');
     if(['전사 수련','마법 수련','친구 선택'].includes(title))buttons[upgrade++%3].click();
-    if(title==='기념품 선택')buttons[0].click();
+    if(title==='기념품 선택')throw Error('Unexpected loot selection');
     if(title==='다음 산책길')buttons[++forks%3].click();
     if(title==='다시 한 번, 멍!'){
       if(++losses>6)throw Error('Expedition did not clear after practice');

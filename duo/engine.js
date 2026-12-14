@@ -81,7 +81,7 @@ export function chooseTrail(g,id){
   g.trail=id;g.hunt=0;g.keeper=null;g.phase='wave';
   if(id===0)g.hp=Math.min(10,g.hp+3);
   if(id===1)g.recallBonus+=2;
-  if(id===2)draftRelics(g);
+  if(id===2)dropRelic(g,g.x+g.dx*54,g.y+g.dy*54);
 }
 export const relics=[
   ['매듭 리본','다시 공을 던질 때까지 1초 덜 기다린다.'],
@@ -94,24 +94,26 @@ export const relics=[
   ['달빛 간식','대장 격파 시 체력 +3'],['긴 호루라기','귀환 공격 폭 +50%']
 ];
 function availableRelics(g){
-  return relics.map((_,i)=>i).filter(i=>!g.relics.includes(i) && i<7+g.rank);
+  return relics.map((_,i)=>i).filter(i=>!g.relics.includes(i) && !g.drops.some(drop=>drop.id===i) && i<7+g.rank);
 }
 export function trailReward(g,id){
   if(id===0)return g.hp>=10?'체력 가득':'체력 +'+Math.min(3,10-g.hp);
   if(id===1)return ['돌진','파동','귀환'][g.role]+' 피해 +2';
-  return availableRelics(g).length?'기념품 +1':'기념품 모두 보유';
+  return availableRelics(g).length?'기념품 드롭':g.drops.length?'남은 기념품은 전장에':'기념품 모두 보유';
 }
-export function draftRelics(g){
+function dropRelic(g,x,y){
   const pool=availableRelics(g);
-  g.offers=[];
-  while(pool.length && g.offers.length<3){
-    g.offers.push(pool.splice(Math.floor(g.random()*pool.length),1)[0]);
-  }
-  if(g.offers.length)g.phase='treasure';
+  if(!pool.length)return;
+  const id=pool[Math.floor(g.random()*pool.length)];
+  g.drops.push({id,...spawnPosition(x,y,14),at:g.time});
 }
-export function takeRelic(g,id){
-  if(g.phase!=='treasure'||!g.offers.includes(id))return;
-  g.relics.push(id);g.offers=[];g.phase='wave';
+function pickupRelics(g){
+  for(let i=g.drops.length-1;i>=0;i--){
+    const drop=g.drops[i];
+    if(g.time-drop.at<.35 || distance(g,drop)>28)continue;
+    g.drops.splice(i,1);g.relics.push(drop.id);
+    notice(g,relics[drop.id][0]+' · '+relicEffect(g.role,drop.id));
+  }
 }
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const modes={gentle:.60,normal:1.03,hard:1.22};
@@ -127,7 +129,7 @@ export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,
   const practicePressure=[.96,.875,.79,.705,.34,0];
   const pressure=role===0 ? practicePressure[firstRunLosses]||0 : 0;
   return {role,roadLevel,pressure,traitId,traitRank:traitRank(stamps,traitId),nextSpecial:9,specialCount:0,blast:0,pulse:false,seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
-    dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],offers:[],level:1,xp:0,kills:0,hand:[],previewed:[],skills:Array(training[role].length).fill(0),enemies:[],shots:[],fx:[],rings:[],
+    dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],drops:[],nextDrop:8,level:1,xp:0,kills:0,hand:[],previewed:[],skills:Array(training[role].length).fill(0),enemies:[],shots:[],fx:[],rings:[],
     rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:12,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
 function clearOfWalls(x,y,r){
@@ -205,7 +207,6 @@ function advanceDog(g,dt,targets){
 export function upgrade(g,i) {
   if(g.phase!=='choice' || !Number.isInteger(i) || i<0 || i>=g.skills.length || (g.hand.length && !g.hand.includes(i))) return;
   g.skills[i]++; g.level++; g.hp=Math.min(10,g.hp+(g.relics.includes(4)?2:1)+Number(g.roadLevel>=3)); g.phase='wave';
-  if(g.level%3===0)draftRelics(g);
 }
 function spawn(g,keeper=false) {
   const side=Math.floor(g.random()*4), t=g.random(), tough=g.random()<.12+g.seals*.1;
@@ -341,6 +342,7 @@ export function step(g,dt,input={}) {
     const speed=(g.relics.includes(6)?152:132)*(1+(g.roadLevel>=1?.05:0)+(g.traitId===0?.05*g.traitRank:0));
     move(g,x/n*speed*dt,y/n*speed*dt,12);
   }
+  if(g.drops.length)pickupRelics(g);
   if(g.phase==='wave' && g.seals===3){
     g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];const bossHp=Math.round(((g.role===1?95:g.role===0?145:170)+15*g.ascent)*(1+.75*g.pressure));g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false,zones:[],pattern:0,nextPattern:g.time+.35};
   }
@@ -470,6 +472,10 @@ export function step(g,dt,input={}) {
     const alive=g.enemies.filter(e=>e.hp>0), dead=g.enemies.length-alive.length;
     if(dead && g.skills[7]){
       const cut=.18*dead*g.skills[7];g.dash-=cut;g.blast-=cut;g.dog.cool=Math.max(0,g.dog.cool-cut);
+    }
+    if(dead && g.kills+dead>=g.nextDrop){
+      const source=g.enemies.find(e=>e.hp<=0);
+      dropRelic(g,source.x,source.y);g.nextDrop+=20;
     }
     g.kills+=dead;g.xp+=dead;g.hunt+=dead;g.enemies=alive;
     if(g.keeper && g.keeper.hp<=0){
