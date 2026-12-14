@@ -1,3 +1,4 @@
+import {createMusic} from './music.js?v=1';
 import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=rehearsal1';
 import {paint,artReady} from './art.js?v=rehearsal1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
@@ -74,6 +75,12 @@ function starterMenu(){
 }
 const openingKit=starterMenu();
 if(collection.length)$('start').before(openingKit);
+let music, musicOn=true, background=false;
+try{musicOn=localStorage.getItem('arcade.duo.music')!=='off';}catch{}
+function musicScene(){
+  if(!musicOn || title || paused || background || document.hidden || g.phase==='lost')return '';
+  return g.phase==='ending'?'ending':g.phase==='boss'?'boss':'walk';
+}
 function thump(volume,pitch=95){
   if(!audio)return;
   const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
@@ -86,11 +93,12 @@ function start(kit=openingKit,role=openingRole){
   g=createGame(Math.random,'normal',0,stamps,Math.min(unlockedRole,Number(role.value)),unlockedRole===0?losses:null);credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
   const action=g.role===2?'보내기·회수':['돌진','파동'][g.role];
   $('hint').textContent=(touchUI?'드래그 이동 · 자동 공격 · 탭 ':'방향키/WASD 이동 · 자동 공격 · Space ')+action;
-  title=false;paused=false;carry=0;clearInput();
-  try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}
+  title=false;paused=false;background=false;carry=0;clearInput();
+  try{audio??=new AudioContext();music??=createMusic(audio);audio.resume().catch(()=>{});}catch{}
   sync();
 }
 function sync(){
+  music?.(musicScene());
   const state=title?'title':paused?'pause':g.phase==='ending'&&g.ending>=4.9?'reveal':g.phase;
   $('pause').hidden=title||!['intro','wave','boss'].includes(g.phase);
   const dog=g.dog;
@@ -143,7 +151,12 @@ function sync(){
     p.textContent='발견한 기념품은 다음 판에 선택 가능';
     for(const id of g.offers)button(relics[id][0]+' · '+relicEffect(g.role,id),()=>{takeRelic(g,id);remember(id);sync();},relicIcons[id]);
   }
-  if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();},'play');}
+  if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();},'play');
+    const toggle=document.createElement('button');
+    function label(){toggle.textContent='♫ 배경음악 '+(musicOn?'켜짐':'꺼짐');toggle.setAttribute('aria-pressed',String(musicOn));}
+    toggle.onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('arcade.duo.music',musicOn?'on':'off');}catch{}label();};
+    label();buttons.append(toggle);
+  }
   if(state==='lost' && unlockedRole===0 && !g.lossCounted){
     g.lossCounted=true;losses=Math.min(5,losses+1);
     try{localStorage.setItem(practiceKey,String(losses));}catch{}
@@ -217,7 +230,8 @@ canvas.addEventListener('pointerup',e=>{
   const start=taps.get(e.pointerId);taps.delete(e.pointerId);
   if(start&&!paused&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7)fieldCommand(e);
 });
-function suspend(){clearInput();if(!title&&['intro','wave','boss'].includes(g.phase)){paused=true;sync();}}
+function suspend(){background=true;music?.('');clearInput();if(!title&&['intro','wave','boss'].includes(g.phase)){paused=true;sync();}}
+window.addEventListener('focus',()=>{background=false;});
 window.addEventListener('blur',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
 function frame(now){
   const elapsed=last?Math.min(.1,(now-last)/1000):0;last=now;

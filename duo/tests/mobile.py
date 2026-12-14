@@ -54,6 +54,10 @@ def check_controls(browser, width, height):
     page.wait_for_function("document.querySelector('#dash').disabled")
     page.locator("#pause").tap()
     assert page.locator("#panel p").inner_text() == "매듭 리본"
+    music = page.get_by_role("button", name="♫ 배경음악 켜짐")
+    music.tap()
+    assert page.get_by_role("button", name="♫ 배경음악 꺼짐").get_attribute("aria-pressed") == "false"
+    assert page.evaluate("localStorage.getItem('arcade.duo.music')") == "off"
     page.get_by_text("계속하기").tap()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
