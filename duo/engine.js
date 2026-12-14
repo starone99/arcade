@@ -84,6 +84,18 @@ function spawnPosition(x,y,r){
   return candidates.filter(p=>clearOfWalls(p.x,p.y,r)&&p.x>=arena.left+r&&p.x<=arena.right-r&&p.y>=arena.top+r&&p.y<=arena.bottom-r)
     .sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
 }
+function bossEntrance(player){
+  // Keep the first approach clear across the full collision radius.
+  for(let i=0;i<8;i++){
+    const angle=-Math.PI/2+i*Math.PI/4,dx=Math.cos(angle)*180,dy=Math.sin(angle)*180;
+    const x=player.x+dx,y=player.y+dy;
+    if(x<arena.left+10||x>arena.right-10||y<arena.top+10||y>arena.bottom-10)continue;
+    let open=true;
+    for(let n=1;n<=24&&open;n++)open=clearOfWalls(player.x+dx*n/24,player.y+dy*n/24,10);
+    if(open)return {x,y};
+  }
+  return spawnPosition(player.x,player.y-180,10);
+}
 function move(p,dx,dy,r) {
   const x = clamp(p.x+dx,arena.left+r,arena.right-r), y = clamp(p.y+dy,arena.top+r,arena.bottom-r);
   if(clearOfWalls(x,p.y,r)) p.x=x;
@@ -190,7 +202,7 @@ export function step(g,dt,input={}) {
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
   else if(n) move(g,x/n*(g.relics.includes(6)?152:132)*dt,y/n*(g.relics.includes(6)?152:132)*dt,12);
   if(g.phase==='wave' && g.seals===3){
-    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];g.boss={...spawnPosition(g.x,g.y+(g.y-arena.top>190?-180:180),10),hp:95+15*g.ascent,maxHp:95+15*g.ascent,beat:2,second:false};
+    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];g.boss={...bossEntrance(g),hp:95+15*g.ascent,maxHp:95+15*g.ascent,beat:2,second:false};
   }
   if(g.phase==='wave' && g.hunt>=huntQuota(g) && !g.keeper)spawn(g,true);
   if(g.phase==='wave' && g.spawn<=0){

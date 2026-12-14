@@ -95,7 +95,7 @@ test('파동으로 쓰러진 적과 보스는 같은 프레임에 접촉 피해�
 });
 test('엄폐물 근처에서 소환된 보스는 벽 밖에서 시작한다',()=>{
   const g=game();g.x=870;g.y=670;g.seals=3;step(g,dt);
-  const b=g.boss;check(!walls.some(w=>b.x+10>w.x&&b.x-10<w.x+w.w&&b.y+10>w.y&&b.y-10<w.y+w.h));
+  const b=g.boss;g.claw=g.ball=100;const start=Math.hypot(b.x-g.x,b.y-g.y);run(g,120);check(Math.hypot(b.x-g.x,b.y-g.y)<start-40);check(!walls.some(w=>b.x+10>w.x&&b.x-10<w.x+w.w&&b.y+10>w.y&&b.y-10<w.y+w.h));
 });
 await artReady;
 test('부담이 큰 구간 뒤에는 출현 간격 증가',()=>{const g=game();g.time=34;const peak=pacing(g);g.time=45;check(pacing(g).interval>peak.interval);});
