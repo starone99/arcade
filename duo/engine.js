@@ -22,17 +22,36 @@ const advancedTraining=[
 for(const [role,names] of advancedTraining.entries()){
   training[role].push([names[0],'주변에 충격파'],[names[1],'두 적을 잇는 번개'],[names[2],'충격파에 번개 추가']);
 }
+const specialties=[
+  ['긴 칼날','검격 범위 +14'],['거울 수정','마탄 반사 +1'],['넓은 목줄','귀환 타격 폭 +12']
+];
+for(const [role,cards] of training.entries()){
+  cards.push(specialties[role],['숨 고르기','처치마다 기술 대기 감소'],['가시 방패','피격 시 주변에 반격'],
+    ['대장 사냥','대장·보스 타격 시 추가 피해'],['서리 가시','반격한 일반 적을 둔화']);
+}
+export const traits=[
+  {name:'발놀림',cost:2,effect:rank=>'이동 +'+5*rank+'%'},
+  {name:'응급 처치',cost:4,effect:rank=>'대장 격파 시 체력 +'+rank},
+  {name:'집중력',cost:6,effect:rank=>'기술 대기 −'+(rank*.2).toFixed(1)+'초'}
+];
+export function traitRank(stamps,id){
+  const trait=traits[id];
+  return trait?Math.min(3,Math.floor(Math.max(0,stamps)/trait.cost)):0;
+}
+export const evolutions={5:[3,4],9:[6,7],10:[7,8]};
 function draftTraining(g){
   const fresh=[],repeat=[];
   for(let i=0;i<training[g.role].length;i++){
-    if(i===5 && !(g.skills[3] && g.skills[4]))continue;
+    if(evolutions[i]?.some(id=>!g.skills[id]))continue;
     (g.hand.includes(i)?repeat:fresh).push(i);
   }
   const draw=pool=>pool.splice(Math.floor(g.random()*pool.length),1)[0];
   g.hand=Array.from({length:3},()=>draw(fresh.length?fresh:repeat));
-  if(g.skills[3] && g.skills[4] && !g.offeredEvolution){
-    if(!g.hand.includes(5))g.hand[2]=5;
-    g.offeredEvolution=true;
+  const newlyOpen=Object.keys(evolutions).map(Number).find(id=>
+    !g.previewed.includes(id) && evolutions[id].every(key=>g.skills[key]));
+  if(newlyOpen!==undefined){
+    if(!g.hand.includes(newlyOpen))g.hand[2]=newlyOpen;
+    g.previewed.push(newlyOpen);
   }
 }
 export const relicEffect=(role,id)=>[
@@ -97,11 +116,11 @@ export function pacing(g){
   const density=(rest?.62:cycle>29?1.55:1)*(modes[g.mode]||1)*(1+.08*g.ascent);
   return {interval:1/((1.65+1.5*progress)*density), cap:Math.ceil((12+36*progress)*density)};
 }
-export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,role=0,firstRunLosses=null) {
+export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,role=0,firstRunLosses=null,traitId=-1) {
   const practicePressure=[.96,.875,.79,.705,.34,0];
   const pressure=role===0 ? practicePressure[firstRunLosses]||0 : 0;
-  return {role,pressure,blast:0,pulse:false,seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
-    dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],offers:[],level:1,xp:0,kills:0,hand:[],skills:[0,0,0,0,0,0],enemies:[],shots:[],fx:[],rings:[],
+  return {role,pressure,traitId,traitRank:traitRank(stamps,traitId),nextSpecial:9,specialCount:0,blast:0,pulse:false,seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
+    dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],offers:[],level:1,xp:0,kills:0,hand:[],previewed:[],skills:Array(training[role].length).fill(0),enemies:[],shots:[],fx:[],rings:[],
     rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:12,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
 function clearOfWalls(x,y,r){
@@ -133,6 +152,9 @@ function move(p,dx,dy,r) {
   if(clearOfWalls(x,p.y,r)) p.x=x;
   if(clearOfWalls(p.x,y,r)) p.y=y;
 }
+function skillCooldown(g){
+  return (g.relics.includes(0)?2:3)-(g.traitId===2?.2*g.traitRank:0);
+}
 export function commandDog(g,point){
   if(!['wave','boss'].includes(g.phase))return;
   if(g.role!==2){
@@ -140,7 +162,7 @@ export function commandDog(g,point){
       g.aimedRush=point?Math.atan2(point.y-g.y,point.x-g.x):null;
       g.dashBuffer=.14;
     }
-    if(g.role===1 && g.blast<=0){g.pulse=true;g.blast=g.relics.includes(0)?2:3;}
+    if(g.role===1 && g.blast<=0){g.pulse=true;g.blast=skillCooldown(g);}
     return;
   }
   const d=g.dog;
@@ -164,13 +186,13 @@ function advanceDog(g,dt,targets){
   if(Math.abs(dx)>1)d.dir=Math.sign(dx);
   d.x+=dx*fraction;d.y+=dy*fraction;
   if(back){
-    for(const e of targets)if(distance(e,d)<(g.relics.includes(9)?45:30) && !d.hits.has(e)){
+    for(const e of targets)if(distance(e,d)<((g.relics.includes(9)?45:30)+12*g.skills[6]) && !d.hits.has(e)){
       e.hp-=(g.relics.includes(5)?10:6)+g.recallBonus;d.hits.add(e);impact(g,e);
     }
   }
   if(fraction===1&&!follow){
     d.state=back?'follow':'wait';
-    if(back){d.cool=g.relics.includes(0)?2:3;d.hits.clear();}
+    if(back){d.cool=skillCooldown(g);d.hits.clear();}
   }
 }
 export function upgrade(g,i) {
@@ -186,6 +208,11 @@ function spawn(g,keeper=false) {
   e.x=clamp(view.x+(side<2?side*width:t*width),arena.left+10,arena.right-10);
   e.y=clamp(view.y+(side>=2?(side-2)*height:t*height),arena.top+10,arena.bottom-10);
   if(distance(e,g)<95){e.x=view.x+width/2;e.y=view.y+height/2;}
+  if(!keeper && g.time>=g.nextSpecial && !g.enemies.some(other=>other.species)){
+    e.species=['ram','moth','shell'][(g.specialCount++ + g.trail)%3];
+    g.nextSpecial=g.time+5;
+    if(e.species==='shell'){e.hp*=2;e.speed*=.6;}
+  }
   if(keeper){
     e.kind=g.trail;e.elite=true;e.hp=24+12*g.seals+4*g.ascent;
     e.maxHp=e.hp;e.speed=42;e.special=g.time+2;g.keeper=e;
@@ -200,12 +227,22 @@ function notice(g,text){
   g.notice=text;g.noticeUntil=g.time+1.05;
 }
 function impact(g,target){
+  if(g.skills[9] && (target.elite || target===g.boss) && !(target.huntMark>g.time)){
+    target.hp-=3*g.skills[9];target.huntMark=g.time+.8;
+  }
   target.flashUntil=g.time+.09;
   g.impactAt=g.time;
   g.fx.push({kind:'spark',x:target.x,y:target.y,t:.16});
 }
 function hit(g,damage=1) {
   if(g.immune>0 || g.rush>0) return;
+  if(g.skills[8]){
+    for(const e of g.boss?[g.boss]:g.enemies)if(distance(e,g)<=76){
+      e.hp-=2*g.skills[8];
+      if(g.skills[10] && !e.elite && e!==g.boss)e.slowUntil=g.time+1.5*g.skills[10];
+    }
+    g.fx.push({kind:'thorns',x:g.x,y:g.y,t:.25});
+  }
   g.lastHit={at:g.time,amount:Math.min(g.hp,damage)};
   g.hp=Math.max(0,g.hp-damage); g.immune=1.2-.45*g.pressure+(g.role===0?.18*g.skills[2]:0); if(g.hp<=4)g.relief=7;
   if(g.hp===0 && !g.rescued){
@@ -269,11 +306,14 @@ export function step(g,dt,input={}) {
     const danger=g.enemies.some(e=>distance(e,g)<32) ||
       g.rings.some(r=>!r.hit && !inRingGap(r,g) && Math.abs(distance(r,g)-r.r)<16) ||
       (g.star && g.star.at-g.time<.18 && distance(g.star,g)<40);
-    g.dashBuffer=0;g.rush=.22;g.dash=g.relics.includes(0)?2:3;
+    g.dashBuffer=0;g.rush=.22;g.dash=skillCooldown(g);
     if(danger && g.immune<=0){g.perfect++;g.dash-=.85;notice(g,'아슬아슬 회피!');}
   }
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
-  else if(n) move(g,x/n*(g.relics.includes(6)?152:132)*dt,y/n*(g.relics.includes(6)?152:132)*dt,12);
+  else if(n){
+    const speed=(g.relics.includes(6)?152:132)*(1+(g.traitId===0?.05*g.traitRank:0));
+    move(g,x/n*speed*dt,y/n*speed*dt,12);
+  }
   if(g.phase==='wave' && g.seals===3){
     g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];const bossHp=Math.round(((g.role===1?95:g.role===0?145:170)+15*g.ascent)*(1+.75*g.pressure));g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false,zones:[],pattern:0,nextPattern:g.time+.35};
   }
@@ -311,13 +351,20 @@ export function step(g,dt,input={}) {
   }
   for(const e of targets){
     if(e.hp<=0)continue;
-    const d=Math.max(1,distance(e,g)),speed=e.speed||23;
+    const d=Math.max(1,distance(e,g)),speed=(e.speed||23)*(e.slowUntil>g.time?.5:1);
     if(e===g.boss && g.role===1 && e.beat<.65 && !(e.burstUntil>g.time))continue;
-    if(e.burstUntil>g.time){
-      const bx=e.ax-e.x,by=e.ay-e.y,scale=Math.min(1,(e===g.boss?430:190)*dt/Math.max(1,Math.hypot(bx,by)));
+    if(e.species==='ram' && d<155 && !(e.readyAt>g.time)){
+      e.readyAt=g.time+3.8;e.windUntil=g.time+.8;e.ax=g.x;e.ay=g.y;e.burstUntil=e.windUntil+.6;
+    }
+    if(e.burstUntil>g.time && !(e.windUntil>g.time)){
+      const bx=e.ax-e.x,by=e.ay-e.y,scale=Math.min(1,(e===g.boss?430:190)*(e.slowUntil>g.time?.5:1)*dt/Math.max(1,Math.hypot(bx,by)));
       move(e,bx*scale,by*scale,10);
-    }else move(e,(g.x-e.x)/d*speed*dt,(g.y-e.y)/d*speed*dt,10);
-    if(d<23) hit(g);
+    }else if(!(e.windUntil>g.time)){
+      const side=e.species==='moth' && d>40?.8*Math.sin(g.time*3):0;
+      const dx=(g.x-e.x)/d,dy=(g.y-e.y)/d;
+      move(e,(dx-side*dy)*speed*dt,(dy+side*dx)*speed*dt,10);
+    }
+    if(d<23) hit(g,e.species==='shell'?2:1);
     if(g.rush>0 && d<(g.role===0&&g.relics.includes(9)?55:37)){
       if(!e.rushed || g.time-e.rushed>.3){e.hp-=(g.relics.includes(5)?6:3)+g.recallBonus;e.rushed=g.time;impact(g,e);}
     }
@@ -344,13 +391,13 @@ export function step(g,dt,input={}) {
     }
     g.nextMagic=g.time+1.85/(1+.2*g.skills[5]);
   }
-  const reach=(g.role===0?90:63)+(g.relics.includes(3)?20:0);
+  const reach=(g.role===0?90+14*g.skills[6]:63)+(g.relics.includes(3)?20:0);
   if(g.role!==1 && nearest && g.claw<=0 && distance(nearest,g)<reach){
     for(const e of targets) if(distance(e,g)<reach){e.hp-=g.role===0?5+g.skills[0]+Number(g.relics.includes(1)):2;impact(g,e);}
     g.lastSlash=g.time;g.clawAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);
     g.fx.push({kind:'claw',x:g.x,y:g.y,a:g.clawAngle,t:.2});g.claw=g.role===0?.32/(1+.15*g.skills[1]+.2*Number(g.relics.includes(2))+.3*Number(g.relics.includes(7))):.45;
   }
-  if(g.role!==0 && nearest && g.ball<=0 && g.dog.state==='follow'){g.lastCast=g.time;g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.role===1?g.x:g.dog.x,y:g.role===1?g.y:g.dog.y,target:nearest,used:[],bounces:1+Number(g.relics.includes(1))+Math.floor(g.level/5)});g.ball=(g.role===1?.62/(1+.14*g.skills[1]+.2*Number(g.relics.includes(2))):.92)*(g.relics.includes(7)?.75:1);}
+  if(g.role!==0 && nearest && g.ball<=0 && g.dog.state==='follow'){g.lastCast=g.time;g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.role===1?g.x:g.dog.x,y:g.role===1?g.y:g.dog.y,target:nearest,used:[],bounces:1+(g.role===1?g.skills[6]:0)+Number(g.relics.includes(1))+Math.floor(g.level/5)});g.ball=(g.role===1?.62/(1+.14*g.skills[1]+.2*Number(g.relics.includes(2))):.92)*(g.relics.includes(7)?.75:1);}
   for(const s of g.shots){
     if(!targets.includes(s.target)||s.target.hp<=0) s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
     if(!s.target){s.done=true;continue;}
@@ -394,10 +441,13 @@ export function step(g,dt,input={}) {
     g.rings=g.rings.filter(r=>r.r<850);
   } else {
     const alive=g.enemies.filter(e=>e.hp>0), dead=g.enemies.length-alive.length;
+    if(dead && g.skills[7]){
+      const cut=.18*dead*g.skills[7];g.dash-=cut;g.blast-=cut;g.dog.cool=Math.max(0,g.dog.cool-cut);
+    }
     g.kills+=dead;g.xp+=dead;g.hunt+=dead;g.enemies=alive;
     if(g.keeper && g.keeper.hp<=0){
       g.seals++;g.keeper=null;g.enemies=[];g.shots=[];g.star=null;
-      if(g.relics.includes(8))g.hp=Math.min(10,g.hp+3);
+      g.hp=Math.min(10,g.hp+(g.relics.includes(8)?3:0)+(g.traitId===1?g.traitRank:0));
       if(g.seals<3)g.phase='fork';
       return;
     }

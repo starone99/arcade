@@ -1,4 +1,4 @@
-import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=boss2';
+import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=trails3';
 const ink='#172d30', cream='#fff3d7';
 function oval(c,x,y,a,b,color,stroke=true){
   c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fillStyle=color;c.fill();if(stroke)c.stroke();
@@ -241,11 +241,20 @@ export function paint(c,g,title=false){
     if(g.role!==1)pose(c,1,0,g.role===2?400:360,290,98,false,0,1,true);c.restore();return;
   }
   for(const e of g.enemies){
-    c.save();if(e.flashUntil>g.time)c.filter="brightness(1.65)";
+    c.save();if(e.slowUntil>g.time)oval(c,e.x,e.y+7,12,3,'#9ddbe8',false);
+    if(e.flashUntil>g.time)c.filter="brightness(1.65)";
     if(e.elite){
       oval(c,e.x,e.y+12,24,7,trails[e.kind].tint);
       c.fillStyle=ink;c.fillRect(e.x-21,e.y-34,42,5);c.fillStyle='#ffc860';c.fillRect(e.x-20,e.y-33,40*Math.max(0,e.hp)/e.maxHp,3);
     }
+    if(e.species==='ram'){
+      if(e.windUntil>g.time){c.setLineDash([4,4]);line(c,[[e.x,e.y],[e.ax,e.ay]],'#a74728',3);c.setLineDash([]);}
+      for(const dir of [-1,1]){
+        c.beginPath();c.moveTo(e.x+dir*5,e.y-4);c.lineTo(e.x+dir*16,e.y-19);c.lineTo(e.x+dir*14,e.y);c.closePath();c.fillStyle='#ffa36e';c.fill();c.stroke();
+      }
+    }
+    if(e.species==='moth')for(const dir of [-1,1])oval(c,e.x+dir*(12+2*Math.sin(g.time*8)),e.y-5,8,11,'#a5d4e9');
+    if(e.species==='shell'){oval(c,e.x,e.y-4,18,14,'#91ba89');line(c,[[e.x-11,e.y-10],[e.x,e.y-16],[e.x+10,e.y-10]],'#44674c',2);}
     sprite(c,e.x,e.y+Math.sin(g.time*5+e.x*.05)*1.4,e.elite?1.22:e.tough?.78:.51,'dust',false,e.x>g.x);c.restore();
 
   }
@@ -283,7 +292,7 @@ export function paint(c,g,title=false){
   if(!end){
     const colors=['#ffbe52','#bc96ff','#76dfc7'];
     for(const [i,rank] of g.skills.entries()){
-      if(!rank)continue;
+      if(!rank || i>=6)continue;
       const a=g.time*.95+i*Math.PI/3, r=37+3*Math.min(4,rank);
       const px=x+r*Math.cos(a),py=y-12+r*.72*Math.sin(a);
       c.save();c.translate(px,py);c.rotate(a);
@@ -298,6 +307,10 @@ export function paint(c,g,title=false){
     oval(c,s.x,s.y,g.role===1?8+Math.min(6,g.skills[0]):5,g.role===1?8+Math.min(6,g.skills[0]):5,g.role===1?'#b79bff':'#ebfb65');
   }
   for(const f of g.fx){
+    if(f.kind==='thorns'){
+      c.save();c.strokeStyle='#45775d';c.lineWidth=3;c.globalAlpha=f.t/.25;
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.arc(f.x,f.y,76*(1-f.t/.25),a,a+.32);c.stroke();}c.restore();
+    }
     if(f.kind==='wave'){
       const r=f.radius*(1-f.t/.48);
       c.save();c.globalAlpha=Math.min(1,f.t*5);c.strokeStyle=['#ffbf54','#ae83ff','#61cebb'][g.role];c.lineWidth=4;

@@ -1,4 +1,4 @@
-import {createGame,step,upgrade,takeRelic,commandDog,camera,arena,pacing,huntQuota,trailReward,chooseTrail,rankFor,walls} from '../engine.js';
+import {createGame,step,upgrade,takeRelic,commandDog,camera,arena,pacing,huntQuota,trailReward,chooseTrail,traitRank,rankFor,walls} from '../engine.js';
 import {paint,artReady,bossFrame} from '../art.js';
 const out=document.querySelector('#results'), failures=[];
 function check(condition){if(!condition)throw Error('예상과 다른 결과');}
@@ -11,6 +11,39 @@ test('첫 리트리버 도전만 연습 횟수에 따라 완화',()=>{
   const pressure=(role,losses)=>createGame(()=>.5,'normal',0,0,role,losses).pressure;
   check(pressure(0,0)>pressure(0,3) && pressure(0,3)>pressure(0,4));
   check(pressure(0,5)===0 && pressure(0,null)===0 && pressure(1,0)===0 && pressure(2,0)===0);
+});
+test('장착 특성의 등급·이동·대기·회복',()=>{
+  check(traitRank(1,0)===0 && traitRank(6,0)===3 && traitRank(200,2)===3);
+  const build=id=>{const g=createGame(()=>.5,'normal',0,18,1,null,id);g.phase='wave';g.spawn=100;return g;};
+  const base=build(-1),fast=build(0);step(base,dt,{x:1});step(fast,dt,{x:1});check(fast.x>base.x);
+  const focus=build(2);commandDog(focus);check(Math.abs(focus.blast-2.4)<.001);
+  const heal=build(1);heal.hp=4;heal.keeper=enemy(heal,60,0);step(heal,dt);check(heal.hp===7);
+});
+test('특수 적 세 종류와 동시 등장 상한',()=>{
+  const g=game();g.time=20;g.claw=g.ball=100;
+  for(const species of ['ram','moth','shell']){
+    g.enemies=[];g.spawn=0;g.nextSpecial=g.time;step(g,dt);
+    const e=g.enemies.find(e=>e.species===species);check(e);
+    g.spawn=0;g.nextSpecial=g.time;step(g,dt);check(g.enemies.filter(e=>e.species).length===1);
+    if(species==='ram'){e.x=g.x+100;e.y=g.y;step(g,dt);const x=e.x;run(g,25);check(e.x===x&&e.windUntil>g.time);run(g,36);check(e.x<x);}
+  }
+});
+test('긴 칼날·대장 사냥·숨 고르기 전투 효과',()=>{
+  const g=game();g.role=0;g.dash=2;g.skills[6]=g.skills[7]=g.skills[9]=1;
+  const target=enemy(g,98,8);target.elite=true;step(g,dt);
+  check(target.hp===0 && g.kills===1 && g.dash<1.85);
+});
+test('서리 가시의 반격과 둔화는 피격당 한 번',()=>{
+  const g=game();g.claw=g.ball=100;g.skills[8]=g.skills[10]=1;
+  const e=enemy(g,12,10);step(g,dt);check(e.hp===8 && e.slowUntil>g.time+1);
+  step(g,dt);check(e.hp===8);
+});
+test('추가 수련 조합은 조건 달성 후 세 장 안에 등장',()=>{
+  for(const [id,needs] of [[9,[6,7]],[10,[7,8]]]){
+    const g=game();g.xp=100;step(g,dt);check(!g.hand.includes(id));
+    g.phase='wave';needs.forEach(i=>g.skills[i]=1);step(g,dt);
+    check(g.hand.length===3 && g.hand.includes(id));upgrade(g,id);check(g.skills[id]===1);
+  }
 });
 test('실루엣 연출 후 웨이브 시작',()=>{const g=createGame();run(g,179);check(g.phase==='intro');run(g,3);check(g.phase==='wave');});
 test('붉은 벽 충돌과 돌진 재사용 대기',()=>{const g=game();g.x=walls[0].x-13;g.y=walls[0].y+8;run(g,24,{x:1,dash:true});check(g.x<=walls[0].x-12&&g.dash>2&&g.rush<=0);});

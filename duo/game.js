@@ -1,6 +1,6 @@
 import {createMusic} from './music.js?v=1';
-import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=boss2';
-import {paint,artReady} from './art.js?v=boss2';
+import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,evolutions,traits,traitRank,relicEffect} from './engine.js?v=trails3';
+import {paint,artReady} from './art.js?v=trails3';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -19,16 +19,16 @@ function remember(id){
 }
 const relicIcons=['ribbon','tennis','bell','claw','bottle','badge','shoe','clockwork','snack','whistle-long'];
 const trainingIcons=[
-  ['blade','swift','shield','wave','chain','storm'],
-  ['crystal','cast','pulse','wave','chain','storm'],
-  ['friend0','friend1','friend2','wave','chain','storm']
+  ['blade','swift','shield','wave','chain','storm','longblade','clockwork','thorns','hunt','frost'],
+  ['crystal','cast','pulse','wave','chain','storm','mirror','clockwork','thorns','hunt','frost'],
+  ['friend0','friend1','friend2','wave','chain','storm','leash','clockwork','thorns','hunt','frost']
 ];
 function choiceIcon(element,name){
   if(name.startsWith('friend') || name==='play'){element.dataset.symbol=name;return;}
   const ns='http://www.w3.org/2000/svg';
   const svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
   svg.setAttribute('aria-hidden','true');svg.setAttribute('class','choiceIcon');
-  use.setAttribute('href','media/choice-icons.svg#'+name);svg.append(use);element.prepend(svg);
+  use.setAttribute('href','media/choice-icons.svg?v=trails3#'+name);svg.append(use);element.prepend(svg);
 }
 const ascentKey='arcade.duo.ascent.v1';
 let unlockedAscent=0;
@@ -55,17 +55,32 @@ function album(){
   const rank=rankFor(stamps),next=[3,8,16][rank];
   return '산책 수첩 · '+(next?stamps+'/'+next+' 도장':'완성 ★')+(next?' · 다음 '+relics[7+rank][0]:'');
 }
-$('album').textContent=album();
-$('album').onclick=()=>{
+const traitKey='arcade.duo.trait.v1';
+let equipped=-1;
+try{const saved=Number(localStorage.getItem(traitKey)??-1);if(traitRank(stamps,saved))equipped=saved;}catch{}
+function showBook(role){
+  const picker=$('trait');
+  picker.replaceChildren(new Option('장착 안 함','-1'));
+  traits.forEach((trait,id)=>{
+    const rank=traitRank(stamps,id);
+    const next=rank<3?' · 다음 '+(rank+1)*trait.cost+'도장':'';
+    const suffix=rank?'Lv.'+rank+' · '+trait.effect(rank)+next:'도장 '+trait.cost+'개에 개방';
+    const option=new Option(trait.name+' · '+suffix,String(id));option.disabled=!rank;picker.add(option);
+  });
+  picker.value=String(equipped);
+  picker.onchange=()=>{equipped=Number(picker.value);try{localStorage.setItem(traitKey,String(equipped));}catch{}};
+
   $('bookProgress').textContent=album()+' · 발견 '+collection.length+'/'+relics.length;
   $('entries').replaceChildren(...relics.slice(0,7+rankFor(stamps)).map(([name],i)=>{
     const entry=document.createElement('li');
-    entry.textContent=name+' · '+relicEffect(Number(openingRole.value),i);
+    entry.textContent=name+' · '+relicEffect(role,i);
     if(collection.includes(i))entry.textContent+=' ✓';
     choiceIcon(entry,relicIcons[i]);return entry;
   }));
   $('book').showModal();
-};
+}
+$('album').textContent='산책 수첩 · 특성';
+$('album').onclick=()=>showBook(Number(openingRole.value));
 function starterMenu(){
   const select=document.createElement('select');
   select.setAttribute('aria-label','시작 기념품');
@@ -90,7 +105,7 @@ function thump(volume,pitch=95){
 }
 function clearInput(){keys.clear();drag=null;$('stick').hidden=true;}
 function start(kit=openingKit,role=openingRole){
-  g=createGame(Math.random,'normal',0,stamps,Math.min(unlockedRole,Number(role.value)),unlockedRole===0?losses:null);credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
+  g=createGame(Math.random,'normal',0,stamps,Math.min(unlockedRole,Number(role.value)),unlockedRole===0?losses:null,equipped);credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
   const action=g.role===2?'보내기·회수':['돌진','파동'][g.role];
   $('hint').textContent=(touchUI?'드래그 이동 · 자동 공격 · 탭 ':'방향키/WASD 이동 · 자동 공격 · Space ')+action;
   title=false;paused=false;background=false;carry=0;clearInput();
@@ -136,11 +151,15 @@ function sync(){
     g.hand.forEach(i=>{
       const [name,detail]=training[g.role][i];
       const rank=g.skills[i];
-      button(name+' · '+(rank?'Lv.'+(rank+1):i===5?'진화':'신규')+' · '+detail,()=>{upgrade(g,i);sync();},
+      button(name+' · '+(rank?'Lv.'+(rank+1):evolutions[i]?'진화':'신규')+' · '+detail,()=>{upgrade(g,i);sync();},
         trainingIcons[g.role][i]);
     });
-    if(g.skills[3]+g.skills[4]>0 && !(g.skills[3] && g.skills[4]))
-      p.textContent=training[g.role][g.skills[3]?4:3][0]+' 습득 시 '+training[g.role][5][0]+' 개방';
+    for(const [id,needs] of Object.entries(evolutions)){
+      const missing=needs.filter(key=>!g.skills[key]);
+      if(missing.length===1 && g.hand.includes(missing[0])){
+        p.textContent=training[g.role][missing[0]][0]+' 습득 시 '+training[g.role][id][0]+' 개방';break;
+      }
+    }
   }
   if(state==='fork'){
     h.textContent='다음 산책길';p.textContent='발도장 '+g.seals+'/3';
@@ -175,6 +194,7 @@ function sync(){
     if(collection.length){p.append(document.createElement('br'),'기념품 도감 '+collection.length+' / '+relics.length+'　');buttons.append(kit);}
     const role=roleMenu(state==='reveal'?Math.min(2,g.role+1):g.role);
     if(unlockedRole)buttons.prepend(role);
+    button('산책 특성',()=>showBook(Number(role.value)));
     button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit,role),'play');
   }
   buttons.firstChild?.focus({preventScroll:true});

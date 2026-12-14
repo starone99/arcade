@@ -91,6 +91,10 @@ def check_expedition(browser):
         print(f"PASS role {role}, boss {result['boss']}, ending and reload in {result['seconds']:.0f}s")
         page.reload()
     page.locator("#album").click()
+    page.get_by_label("다음 산책 특성").select_option("1")
+    page.reload()
+    page.locator("#album").click()
+    assert page.get_by_label("다음 산책 특성").input_value() == "1"
     assert page.locator("#entries li").count() == (10 if previous_stamps >= 16 else 9)
     page.close()
 
