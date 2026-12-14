@@ -358,8 +358,8 @@ export function step(g,dt,input={}) {
   if(g.drops.length)pickupRelics(g);
   if(g.phase==='wave' && g.seals===3){
     g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];
-    const scaledHp=Math.round(((g.role===1?95:g.role===0?375:350)+15*g.ascent)*(1+.75*g.pressure));
-    const bossHp=g.role===1?scaledHp:scaledHp*2;
+    const scaledHp=Math.round(((g.role===1?400:g.role===0?375:350)+15*g.ascent)*(1+.75*g.pressure));
+    const bossHp=scaledHp*2;
     g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false,zones:[],pattern:0,nextPattern:g.time+.35};
   }
   if(g.phase==='wave' && g.hunt>=huntQuota(g) && !g.keeper)spawn(g,true);
@@ -446,10 +446,26 @@ export function step(g,dt,input={}) {
   }
   if(g.role!==0 && nearest && g.ball<=0 && g.dog.state==='follow'){g.lastCast=g.time;g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.role===1?g.x:g.dog.x,y:g.role===1?g.y:g.dog.y,target:nearest,used:[],bounces:1+(g.role===1?g.skills[6]:0)+Number(g.relics.includes(1))+Math.floor(g.level/5)});g.ball=(g.role===1?.62/(1+.14*g.skills[1]+.2*Number(g.relics.includes(2))):.92)*(g.relics.includes(7)?.75:1);}
   for(const s of g.shots){
-    if(!targets.includes(s.target)||s.target.hp<=0) s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
+    if(!targets.includes(s.target)||s.target.hp<=0){
+      if(g.role===1){s.done=true;continue;}
+      s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
+    }
     if(!s.target){s.done=true;continue;}
     const d=distance(s,s.target);
-    if(d<=350*dt+8){s.target.hp-=(g.role===1?3+g.skills[0]:2)+Number(g.roadLevel>=5);impact(g,s.target);s.used.push(s.target);s.target=null;if(s.bounces--<=0)s.done=true;}
+    if(d<=350*dt+8){s.target.hp-=(g.role===1?3+g.skills[0]:2)+Number(g.roadLevel>=5);impact(g,s.target);
+      s.used.push(s.target);
+      s.target=null;
+      if(s.bounces--<=0)s.done=true;
+      else if(g.role===1){
+        let closest=100;
+        for(const candidate of targets){
+          if(candidate.hp<=0 || s.used.includes(candidate))continue;
+          const range=distance(candidate,s);
+          if(range<=closest){s.target=candidate;closest=range;}
+        }
+        if(!s.target)s.done=true;
+      }
+    }
     else {s.angle=Math.atan2(s.target.y-s.y,s.target.x-s.x);s.x+=(s.target.x-s.x)/d*350*dt;s.y+=(s.target.y-s.y)/d*350*dt;}
   }
   g.shots=g.shots.filter(s=>!s.done);

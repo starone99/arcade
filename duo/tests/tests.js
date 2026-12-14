@@ -137,7 +137,7 @@ test('밤길 승급은 적 밀도와 보스 체력을 높인다',()=>{
 test('세 보스전의 지원과 예고 범위, 회피 및 명중',()=>{
   for(const role of [0,1,2]){
     const g=game();g.role=role;g.seals=3;step(g,dt);const b=g.boss;
-    check(b.maxHp===[750,95,700][role]);
+    check(b.maxHp===[750,800,700][role]);
     b.hp=b.maxHp=10000;b.beat=100;g.claw=g.ball=100;
     for(let i=0;i<3;i++){
       b.nextPattern=g.time;step(g,dt);
@@ -191,6 +191,19 @@ test('전사 검격과 마법사 마탄은 사거리와 수련 효과가 다르�
     const e=enemy(g,130,20);step(g,dt);
     if(role===0){check(g.shots.length===0&&e.hp===20);e.x=g.x+65;step(g,dt);check(e.hp===14);}
     else{check(g.shots.length===1);run(g,25);check(e.hp===16);commandDog(g);step(g,dt);check(e.hp===11);}
+  }
+});
+test('몰티즈 마탄은 목표를 잃으면 소멸하고 명중해야 근처 적에게 반사된다',()=>{
+  for(const outcome of ['dead','removed','hit','distant']){
+    const g=game();g.role=1;
+    const first=enemy(g,50,3),next=enemy(g,outcome==='distant'?220:95,20);
+    step(g,dt);check(g.shots.length===1 && g.shots[0].target===first);
+    g.ball=100;
+    if(outcome==='dead')first.hp=0;
+    if(outcome==='removed')g.enemies.splice(g.enemies.indexOf(first),1);
+    if(outcome==='dead'||outcome==='removed'){step(g,dt);check(g.shots.length===0);}
+    run(g,35);
+    check(!g.shots.length && next.hp===(outcome==='hit'?17:20));
   }
 });
 test('이동 중 반대쪽을 찍은 칼 돌진은 조준 방향을 유지한다',()=>{
