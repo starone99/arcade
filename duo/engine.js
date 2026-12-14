@@ -72,11 +72,22 @@ export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,
     dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],offers:[],level:1,xp:0,kills:0,skills:[0,0,0],enemies:[],shots:[],fx:[],rings:[],
     rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:90,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
+function clearOfWalls(x,y,r){
+  return !walls.some(w=>x+r>w.x && x-r<w.x+w.w && y+r>w.y && y-r<w.y+w.h);
+}
+function spawnPosition(x,y,r){
+  x=clamp(x,arena.left+r,arena.right-r);y=clamp(y,arena.top+r,arena.bottom-r);
+  if(clearOfWalls(x,y,r))return {x,y};
+  const candidates=walls.flatMap(w=>[
+    {x:w.x-r,y},{x:w.x+w.w+r,y},{x,y:w.y-r},{x,y:w.y+w.h+r}
+  ]);
+  return candidates.filter(p=>clearOfWalls(p.x,p.y,r)&&p.x>=arena.left+r&&p.x<=arena.right-r&&p.y>=arena.top+r&&p.y<=arena.bottom-r)
+    .sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+}
 function move(p,dx,dy,r) {
-  const clear = (x,y) => !walls.some(w => x+r>w.x && x-r<w.x+w.w && y+r>w.y && y-r<w.y+w.h);
   const x = clamp(p.x+dx,arena.left+r,arena.right-r), y = clamp(p.y+dy,arena.top+r,arena.bottom-r);
-  if(clear(x,p.y)) p.x=x;
-  if(clear(p.x,y)) p.y=y;
+  if(clearOfWalls(x,p.y,r)) p.x=x;
+  if(clearOfWalls(p.x,y,r)) p.y=y;
 }
 export function commandDog(g,point){
   if(!['wave','boss'].includes(g.phase))return;
@@ -135,6 +146,7 @@ function spawn(g,keeper=false) {
     e.kind=g.trail;e.elite=true;e.hp=24+12*g.seals+4*g.ascent;
     e.maxHp=e.hp;e.speed=42;e.special=g.time+2;g.keeper=e;
   }
+  Object.assign(e,spawnPosition(e.x,e.y,10));
   g.enemies.push(e);
 }
 function notice(g,text){
@@ -178,7 +190,7 @@ export function step(g,dt,input={}) {
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
   else if(n) move(g,x/n*(g.relics.includes(6)?152:132)*dt,y/n*(g.relics.includes(6)?152:132)*dt,12);
   if(g.phase==='wave' && g.seals===3){
-    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];g.boss={x:g.x,y:g.y+(g.y-arena.top>190?-180:180),hp:95+15*g.ascent,maxHp:95+15*g.ascent,beat:2,second:false};
+    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];g.boss={...spawnPosition(g.x,g.y+(g.y-arena.top>190?-180:180),10),hp:95+15*g.ascent,maxHp:95+15*g.ascent,beat:2,second:false};
   }
   if(g.phase==='wave' && g.hunt>=huntQuota(g) && !g.keeper)spawn(g,true);
   if(g.phase==='wave' && g.spawn<=0){
