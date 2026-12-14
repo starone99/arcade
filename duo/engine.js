@@ -217,6 +217,43 @@ export function inRingGap(r,p){
   const angle=Math.atan2(p.y-r.y,p.x-r.x)-r.gap;
   return Math.cos(angle)>Math.cos(gapHalfWidth);
 }
+// Each warning stores its final footprint. A dash is optional for every shape.
+function bossPattern(g,b){
+  if(!b.zones)return;
+  if(g.time>=b.nextPattern){
+    const aim=Math.atan2(g.y-b.y,g.x-b.x);
+    const from=g.role===2?b:spawnPosition(g.x+Math.cos(aim+1.9)*110,g.y+Math.sin(aim+1.9)*110,12);
+    if(g.role!==2)b.helper={x:from.x,y:from.y,castingUntil:g.time+1.4};
+    const warn=(kind,x,y,r,angle=0,delay=1.15)=>{
+      b.zones.push({kind,x,y,r,angle,start:g.time,at:g.time+delay});
+    };
+    if(g.role===0){
+      warn('star',g.x,g.y,39);
+      if(b.hp<b.maxHp*.5)warn('star',g.x+52*g.dx,g.y+52*g.dy,34,0,1.65);
+    }else if(g.role===1){
+      // Ogu sweeps across the retriever's approach, leaving both ends open.
+      warn('lane',g.x,g.y,110,aim+Math.PI/2);
+    }else{
+      switch(b.pattern%3){
+        case 0: warn('star',g.x,g.y,44);break;
+        case 1: warn('lane',g.x,g.y,125,aim);warn('lane',g.x,g.y,125,aim+Math.PI/2,1.75);break;
+        case 2: warn('donut',b.x,b.y,126);break;
+      }
+    }
+    b.pattern++;
+    b.nextPattern=g.time+(b.hp<b.maxHp*.5?3.7:4.7);
+  }
+  for(const z of b.zones){
+    if(z.spent || g.time<z.at)continue;
+    z.spent=true;
+    const dx=g.x-z.x,dy=g.y-z.y,d=Math.hypot(dx,dy);
+    const c=Math.cos(z.angle),s=Math.sin(z.angle);
+    const inside=z.kind==='lane'?Math.abs(dx*c+dy*s)<=z.r && Math.abs(dy*c-dx*s)<=18:
+      d<=z.r && (z.kind!=='donut'||d>=69);
+    if(inside)hit(g,2);
+  }
+  b.zones=b.zones.filter(z=>g.time<z.at+.24);
+}
 export function step(g,dt,input={}) {
   if(g.phase==='intro') {g.intro+=dt;if(g.intro>=3) g.phase='wave';return;}
   if(g.phase==='ending') {g.ending+=dt;return;}
@@ -238,7 +275,7 @@ export function step(g,dt,input={}) {
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
   else if(n) move(g,x/n*(g.relics.includes(6)?152:132)*dt,y/n*(g.relics.includes(6)?152:132)*dt,12);
   if(g.phase==='wave' && g.seals===3){
-    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];const bossHp=Math.round((95+15*g.ascent)*(1+.75*g.pressure));g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false};
+    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];const bossHp=Math.round(((g.role===1?95:g.role===0?145:170)+15*g.ascent)*(1+.75*g.pressure));g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false,zones:[],pattern:0,nextPattern:g.time+.35};
   }
   if(g.phase==='wave' && g.hunt>=huntQuota(g) && !g.keeper)spawn(g,true);
   if(g.phase==='wave' && g.spawn<=0){
@@ -339,7 +376,9 @@ export function step(g,dt,input={}) {
   g.fx=g.fx.filter(f=>(f.t-=dt)>0);
   if(g.boss){
     const b=g.boss;
-    if(b.hp<=0){g.phase='ending';g.rings=[];return;}
+    if(b.hp<=0){g.phase='ending';g.rings=[];b.zones=[];b.helper=null;return;}
+    bossPattern(g,b);
+    if(g.phase==='lost')return;
     if(g.role===1){
       if((b.beat>.65 && !(b.burstUntil>g.time)) || b.ax===undefined){b.ax=g.x;b.ay=g.y;}
       b.beat-=dt;
