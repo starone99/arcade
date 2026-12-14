@@ -215,10 +215,20 @@ function spawn(g,keeper=false) {
   e.x=clamp(view.x+(side<2?side*width:t*width),arena.left+10,arena.right-10);
   e.y=clamp(view.y+(side>=2?(side-2)*height:t*height),arena.top+10,arena.bottom-10);
   if(distance(e,g)<95){e.x=view.x+width/2;e.y=view.y+height/2;}
-  if(!keeper && g.time>=g.nextSpecial && !g.enemies.some(other=>other.species)){
-    e.species=['ram','moth','shell'][(g.specialCount++ + g.trail)%3];
-    g.nextSpecial=g.time+5;
-    if(e.species==='shell'){e.hp*=2;e.speed*=.6;}
+  if(!keeper && g.time>=g.nextSpecial){
+    const active=new Set(g.enemies.map(other=>other.species).filter(Boolean));
+    const stage=Math.min(g.seals,2);
+    if(active.size<1+stage){
+      const species=['ram','moth','shell'];
+      const start=(g.specialCount+g.trail)%species.length;
+      for(let offset=0;offset<species.length;offset++){
+        const candidate=species[(start+offset)%species.length];
+        if(active.has(candidate))continue;
+        e.species=candidate;g.specialCount+=offset+1;break;
+      }
+      g.nextSpecial=g.time+5-stage;
+      if(e.species==='shell'){e.hp*=2;e.speed*=.6;}
+    }
   }
   if(keeper){
     e.kind=g.trail;e.elite=true;e.hp=24+12*g.seals+4*g.ascent;

@@ -35,6 +35,22 @@ test('특수 적 세 종류와 동시 등장 상한',()=>{
     if(species==='ram'){e.x=g.x+100;e.y=g.y;step(g,dt);const x=e.x;run(g,25);check(e.x===x&&e.windUntil>g.time);run(g,36);check(e.x<x);}
   }
 });
+test('발도장마다 서로 다른 특수 적의 동시 상한이 1·2·3마리로 증가',()=>{
+  for(const seals of [0,1,2]){
+    const g=game();g.time=20;g.seals=seals;g.claw=g.ball=100;
+    const active=()=>g.enemies.filter(e=>e.species);
+    for(let i=0;i<5;i++){
+      g.enemies=active(); // Keep the separate overall wave population cap out of this check.
+      g.spawn=0;step(g,dt);const count=active().length;
+      check(count===Math.min(i+1,seals+1));
+      g.spawn=0;step(g,dt);check(active().length===count);
+      g.time+=5;
+    }
+    check(new Set(active().map(e=>e.species)).size===seals+1);
+    active()[0].hp=0;step(g,dt);g.spawn=0;step(g,dt);
+    check(active().length===seals+1 && new Set(active().map(e=>e.species)).size===seals+1);
+  }
+});
 test('긴 칼날·대장 사냥·숨 고르기 전투 효과',()=>{
   const g=game();g.role=0;g.dash=2;g.skills[6]=g.skills[7]=g.skills[9]=1;
   const target=enemy(g,98,8);target.elite=true;step(g,dt);
