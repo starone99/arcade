@@ -69,8 +69,12 @@ def check_expedition(browser):
     page.goto(URL)
     for role in range(3):
         picker = page.get_by_label("플레이 캐릭터")
-        assert picker.locator("option:disabled").count() == 2-role
-        picker.select_option(str(role))
+        if role == 0:
+            assert picker.count() == 0
+        else:
+            assert picker.locator("option").count() == role+1
+            picker.select_option(str(role))
+        assert page.locator("#mode,select[aria-label='밤길 도전 단계']").count() == 0
         page.locator("#start").click()
         result = page.evaluate(Path(__file__).with_name("run.js").read_text())
         assert result["forks"] == 2
@@ -79,7 +83,7 @@ def check_expedition(browser):
         print(f"PASS role {role}, boss {result['boss']}, ending and reload in {result['seconds']:.0f}s")
         page.reload()
     page.locator("#album").click()
-    assert page.locator("#entries li").count() == 10
+    assert page.locator("#entries li").count() == 9
     page.close()
 
 

@@ -17,3 +17,4 @@ jobs:
           python3 -m venv /tmp/duo-tests
           /tmp/duo-tests/bin/pip install playwright==1.58.0
           CHROME_PATH="$(which google-chrome)" /tmp/duo-tests/bin/python duo/tests/mobile.py
+          CHROME_PATH="$(which google-chrome)" /tmp/duo-tests/bin/python duo/tests/layout.py

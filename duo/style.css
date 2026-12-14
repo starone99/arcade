@@ -34,3 +34,32 @@
 #book{color:#203832;background:#fff8e4;border:3px solid #263736;border-radius:18px;width:min(94vw,460px);max-height:85svh}
 #book::backdrop{background:#172e32aa}#book h2{margin:0}#entries{padding:0;list-style:none}#entries li{padding:6px 0;border-bottom:1px solid #d9d4bc;font-size:14px}
 @media(max-width:560px),(max-height:500px){#album{font-size:11px;max-width:21em}#mission{font-size:12px}}
+
+/* Reserve room for the HUD and controls before sizing the 720 × 500 playfield. */
+main{width:min(100%,1080px,calc((100svh - 198px)*1.44));min-width:0}
+header{gap:8px}#hud{white-space:nowrap}#choices{max-width:100%;min-width:0}
+.panel.ending{align-content:safe end;background:linear-gradient(transparent,#102526 68%)!important}
+.panel.ending h2,.panel.ending p{margin:2px 0;font-size:clamp(12px,2vw,18px)}
+.panel.ending #choices{display:flex;justify-content:center;flex-wrap:wrap;gap:4px}
+.coverCopy{max-width:100%}button,select{max-width:100%}
+@media(max-height:500px) and (orientation:landscape){
+ main,main:has(#mission:not([hidden])){width:min(calc(100% - 200px),calc((100svh - 124px)*1.44))}
+ footer{margin:0}#pad{flex:0 1 82px;min-height:60px;padding:6px}#dash{max-width:90px}
+ #hint{font-size:11px}#pad:before{display:none}
+}
+@media(max-width:560px) and (orientation:portrait){
+ main{width:100%}header{font-size:14px}#hud [data-symbol]::before{width:16px;height:16px}
+ .coverCopy:has(>select){grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(100%,335px)}
+}
+main:has(.panel:not([hidden])) footer{visibility:hidden}
+@media(max-width:560px),(max-height:500px){
+ .stage:has(.panel:not(.title):not([hidden])){overflow:visible}
+ .panel:not(.title):not([hidden]){
+   position:fixed;inset:0;margin:auto;width:min(calc(100vw - 24px),430px);
+   height:fit-content;max-height:calc(100svh - 22px);z-index:5;
+   border:2px solid #263736;border-radius:16px;align-content:safe center;
+   background:#fff8e9;box-shadow:0 8px 32px #142c293b
+ }
+ .panel.ending:not([hidden]){inset:auto 0 max(10px,env(safe-area-inset-bottom));background:#19362f!important}
+ .panel p{margin:4px 0 8px}
+}

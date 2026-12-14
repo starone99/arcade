@@ -12,6 +12,7 @@
     const goal=document.querySelector('#objective').textContent;
     if(goal.startsWith('최종 보스 · '))boss=goal.split(' · ')[1];
     if(frame%90===0 && !document.querySelector('#dash').disabled)document.querySelector('#dash').click();
+    window.auditLayout?.();
     const title=document.querySelector('#panel:not([hidden]) h2')?.textContent;
     const buttons=document.querySelectorAll('#choices button');
     if(['전사 수련','마법 수련','친구 선택'].includes(title))buttons[upgrade++%3].click();
