@@ -8,7 +8,7 @@ function line(c,points,color,width){
   points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.strokeStyle=ink;c.lineWidth=2;
 }
 function load(name){
-  const image=new Image();image.src=new URL('./media/'+name+'.webp?v=motion1',import.meta.url);return image;
+  const image=new Image();image.src=new URL('./media/'+name+'.webp?v=pups1',import.meta.url);return image;
 }
 const cast=load('cast'),meadow=load('meadow'),motion=load('motion');
 export const artReady=Promise.all([cast.decode(),meadow.decode(),motion.decode()]);
