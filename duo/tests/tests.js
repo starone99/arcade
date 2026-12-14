@@ -137,7 +137,8 @@ test('세 보스전의 지원과 예고 범위, 회피 및 명중',()=>{
       b.nextPattern=g.time;step(g,dt);
       const z=b.zones[0];
       check(Boolean(b.helper)===(role!==2));
-      check(z.kind===(role===0?'star':role===1?'lane':['star','lane','donut'][i]));
+      check(z.kind===(role===1?'lane':['star','lane','donut'][i]));
+      check(b.calloutUntil>g.time && b.callout.includes(z.helper?(role===1?'오구':'몰티즈'):'오구'));
       g.x=z.x+(z.kind==='donut'?90:0);g.y=z.y;g.immune=0;const hp=g.hp;
       check(z.at>g.time+1);z.at=g.time;step(g,dt);check(g.hp===hp-2 && z.spent);
       g.x=z.x+220;g.y=z.y;b.zones=[{...z,spent:false,at:g.time}];g.immune=0;

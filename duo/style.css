@@ -105,3 +105,8 @@ main:has(.panel:not([hidden])) footer{visibility:hidden}
 #steps li:before{content:"";position:absolute;left:-5px;top:6px;width:8px;height:8px;border-radius:50%;background:#82937c}
 #steps li.next{font-weight:750}#steps li.next:before{background:#c98a23}#steps li.later{color:#576254}
 #steps li:last-child{border-color:transparent}#road,#traitGroup{margin:12px 0}
+
+#saveManager{width:min(360px,90vw);border:2px solid #35423c;border-radius:16px;background:#fff9e9;color:#25373a;padding:20px}
+#saveManager::backdrop{background:#19272199}
+#saveManager h2{margin:0}#saveManager summary{cursor:pointer;padding:14px 0}
+#saveManager details{margin-top:16px;border-top:1px solid #c8c7b9}#resetSave{color:#85362b}

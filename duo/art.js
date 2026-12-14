@@ -1,4 +1,4 @@
-import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=specialwaves1';
+import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=combatfeel1';
 const ink='#172d30', cream='#fff3d7';
 function oval(c,x,y,a,b,color,stroke=true){
   c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fillStyle=color;c.fill();if(stroke)c.stroke();
@@ -130,7 +130,7 @@ function drawBossPattern(c,g){
     else pose(c,2,casting?2:0,h.x,h.y+16,68,flip);
   }
   for(const z of b.zones||[]){
-    if(b.helper && !z.spent){
+    if(z.helper && b.helper && !z.spent){
       const h=b.helper,travel=Math.min(1,(g.time-z.start)/(z.at-z.start));
       const x=h.x+(z.x-h.x)*travel,y=h.y-22+(z.y-h.y+22)*travel-34*Math.sin(travel*Math.PI);
       if(g.role===0){
@@ -146,7 +146,7 @@ function drawBossPattern(c,g){
       c.arc(0,0,z.r,0,2*Math.PI);
       if(z.kind==='donut'){c.moveTo(69,0);c.arc(0,0,69,0,2*Math.PI,true);}
     }
-    c.fillStyle=z.spent?'#f9bf64b8':g.role===0?'#ac78e349':'#ff885052';c.fill('evenodd');
+    c.fillStyle=z.spent?'#f9bf64b8':z.helper && g.role===0?'#ac78e368':'#ff885069';c.fill('evenodd');
     c.strokeStyle=z.spent?'#fff3a6':'#783c40';c.lineWidth=z.spent?5:2;c.setLineDash(z.spent?[]:[5,3]);c.stroke();
     if(!z.spent){
       c.setLineDash([]);c.lineWidth=3;c.beginPath();
@@ -242,7 +242,11 @@ export function paint(c,g,title=false){
   }
   for(const e of g.enemies){
     c.save();if(e.slowUntil>g.time)oval(c,e.x,e.y+7,12,3,'#9ddbe8',false);
-    if(e.flashUntil>g.time)c.filter="brightness(1.65)";
+    if(e.flashUntil>g.time){
+      c.filter="brightness(1.8)";
+      const kick=reducedMotion.matches?0:5*(e.flashUntil-g.time)/.09;
+      c.translate(Math.cos(e.recoil||0)*kick,Math.sin(e.recoil||0)*kick);
+    }
     if(e.elite){
       oval(c,e.x,e.y+12,24,7,trails[e.kind].tint);
       c.fillStyle=ink;c.fillRect(e.x-21,e.y-34,42,5);c.fillStyle='#ffc860';c.fillRect(e.x-20,e.y-33,40*Math.max(0,e.hp)/e.maxHp,3);
@@ -264,7 +268,12 @@ export function paint(c,g,title=false){
     const b=g.boss;
     if(!end&&b.beat<.65)line(c,[[b.x,b.y],[b.ax,b.ay]],'#cf6841',4);
     pose(c,1,end?0:b.burstUntil>g.time?3:b.beat<.65?2:1,end?320:b.x,end?268:b.y+31,118,!end&&g.x<b.x,0,1,!end,b.burstUntil>g.time?1:0);
-  }else if(g.boss)bossPose(c,end?320:g.boss.x,end?268:g.boss.y+31,116,g.boss.beat,g.time-(g.boss.lastSlam??-Infinity),end);
+  }else if(g.boss){
+    const b=g.boss,cast=b.zones?.find(z=>!z.helper && !z.spent);
+    const impact=b.zones?.find(z=>!z.helper && z.spent);
+    const beat=cast?Math.min(b.beat,(cast.at-g.time)*.55):b.beat;
+    bossPose(c,end?320:b.x,end?268:b.y+31,116,beat,g.time-Math.max(b.lastSlam??-Infinity,impact?.at??-Infinity),end);
+  }
   for(const r of g.rings){c.beginPath();c.strokeStyle='#482a37';c.lineWidth=8;c.arc(r.x,r.y,r.r,r.gap+gapHalfWidth,r.gap+2*Math.PI-gapHalfWidth);c.stroke();c.beginPath();c.strokeStyle='#ffa576';c.lineWidth=5;c.arc(r.x,r.y,r.r,r.gap+gapHalfWidth,r.gap+2*Math.PI-gapHalfWidth);c.stroke();}
   const x=end?420:g.x,y=end?260:g.y;
   if(g.immune>0&&!end)c.globalAlpha=.65;
@@ -322,9 +331,15 @@ export function paint(c,g,title=false){
       line(c,points,'#9272c5',6);line(c,points,'#fff3aa',3);
     }
     if(f.kind==='pulse'){c.save();c.globalAlpha=f.t/.35;c.strokeStyle='#966ad2';c.lineWidth=5;c.beginPath();c.arc(f.x,f.y,f.radius*(1-f.t/.35),0,2*Math.PI);c.stroke();c.restore();}
-    if(f.kind==='spark'||f.kind==='starburst'){
-      const large=f.kind==='starburst',progress=1-f.t/(large?.29:.16);
-      const r=(large?32:9)+progress*(large?20:10);
+    if(f.kind==='spark'){
+      const life=Math.min(1,f.t/.16),reach=(f.heavy?29:18)*(1.15-life*.55);
+      c.save();c.translate(f.x,f.y-5);c.rotate(f.angle||0);c.globalAlpha=Math.min(1,life*2);
+      c.beginPath();
+      for(let i=0;i<12;i++){const a=i*Math.PI/6,r=i%2?reach*.25:reach;c[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r*.7);}
+      c.closePath();c.fillStyle=f.heavy?'#ffe393':'#fffbea';c.fill();c.strokeStyle='#77462c';c.lineWidth=2;c.stroke();c.restore();
+    }
+    if(f.kind==='starburst'){
+      const progress=1-f.t/.29,r=32+progress*20;
       c.save();c.translate(f.x,f.y);c.globalAlpha=1-progress;
       for(let i=0;i<6;i++){
         const a=i*Math.PI/3;line(c,[[r*Math.cos(a),r*Math.sin(a)],[(r+7)*Math.cos(a),(r+7)*Math.sin(a)]],'#fff2aa',3);
@@ -365,5 +380,6 @@ export function paint(c,g,title=false){
     c.strokeText(g.notice,x,y);c.fillStyle='#fff0a2';c.fillText(g.notice,x,y);c.restore();
   }
   if(g.phase==='boss'){c.fillStyle=ink;c.fillRect(width/2-150,18,300,10);c.fillStyle='#ff976d';c.fillRect(width/2-150,18,300*Math.max(0,g.boss.hp)/(g.boss.maxHp||220),10);
-    c.textAlign='center';c.fillStyle=cream;c.font='bold 16px system-ui';c.fillText('최종 보스 · '+bossName(g)+(['  /  지원 몰티즈','  /  지원 오구',''][g.role]),width/2,51);}
+    c.textAlign='center';c.fillStyle=cream;c.font='bold 16px system-ui';const cue=g.boss.calloutUntil>g.time?g.boss.callout:'최종 보스 · '+bossName(g)+(['  /  지원 몰티즈','  /  지원 오구',''][g.role]);
+    c.lineWidth=4;c.strokeStyle='#26342f';c.strokeText(cue,width/2,51);c.fillStyle=g.boss.calloutUntil>g.time?'#ffdf81':cream;c.fillText(cue,width/2,51);}
 }

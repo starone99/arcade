@@ -249,7 +249,10 @@ function impact(g,target){
   }
   target.flashUntil=g.time+.09;
   g.impactAt=g.time;
-  g.fx.push({kind:'spark',x:target.x,y:target.y,t:.16});
+  const heavy=target.hp<=0||target.elite||target===g.boss||g.rush>0;
+  if(heavy)g.heavyAt=g.time;
+  target.recoil=Math.atan2(target.y-g.y,target.x-g.x);
+  g.fx.push({kind:'spark',x:target.x,y:target.y,t:.16,angle:target.recoil,heavy});
 }
 function hit(g,damage=1) {
   if(g.immune>0 || g.rush>0) return;
@@ -275,27 +278,34 @@ export function inRingGap(r,p){
 function bossPattern(g,b){
   if(!b.zones)return;
   if(g.time>=b.nextPattern){
+    const soloMove=g.role===2 || (g.role===0 && b.pattern%3!==0);
     const aim=Math.atan2(g.y-b.y,g.x-b.x);
     const from=g.role===2?b:spawnPosition(g.x+Math.cos(aim+1.9)*110,g.y+Math.sin(aim+1.9)*110,12);
-    if(g.role!==2)b.helper={x:from.x,y:from.y,castingUntil:g.time+1.4};
+    if(!soloMove)b.helper={x:from.x,y:from.y,castingUntil:g.time+1.4};
     const warn=(kind,x,y,r,angle=0,delay=1.15)=>{
-      b.zones.push({kind,x,y,r,angle,start:g.time,at:g.time+delay});
+      b.zones.push({kind,x,y,r,angle,helper:!soloMove,start:g.time,at:g.time+delay});
     };
-    if(g.role===0){
+    const move=['star','lane','donut'][b.pattern%3];
+    if(g.role===0 && !soloMove){
+      b.callout=b.hp<b.maxHp*.5?'몰티즈 · 두 번의 별낙하':'몰티즈 · 별낙하';
       warn('star',g.x,g.y,39);
       if(b.hp<b.maxHp*.5)warn('star',g.x+52*g.dx,g.y+52*g.dy,34,0,1.65);
     }else if(g.role===1){
+      b.callout='오구 · 가로 휩쓸기';
       // Ogu sweeps across the retriever's approach, leaving both ends open.
       warn('lane',g.x,g.y,110,aim+Math.PI/2);
     }else{
+      if(b.helper)b.helper.castingUntil=0;
+      b.callout={star:'오구 · 별찍기',lane:'오구 · 십자 휩쓸기',donut:'오구 · 고리 폭발'}[move];
       switch(b.pattern%3){
         case 0: warn('star',g.x,g.y,44);break;
         case 1: warn('lane',g.x,g.y,125,aim);warn('lane',g.x,g.y,125,aim+Math.PI/2,1.75);break;
         case 2: warn('donut',b.x,b.y,126);break;
       }
     }
+    b.calloutUntil=g.time+1.85;
     b.pattern++;
-    b.nextPattern=g.time+(b.hp<b.maxHp*.5?3.7:4.7);
+    b.nextPattern=g.time+(g.role===1?4.7:b.hp<b.maxHp*.5?3.1:3.8);
   }
   for(const z of b.zones){
     if(z.spent || g.time<z.at)continue;

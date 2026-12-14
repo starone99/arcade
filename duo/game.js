@@ -1,6 +1,6 @@
 import {createMusic} from './music.js?v=1';
-import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,evolutions,road,traits,traitRank,relicEffect} from './engine.js?v=specialwaves1';
-import {paint,artReady} from './art.js?v=specialwaves1';
+import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,evolutions,road,traits,traitRank,relicEffect} from './engine.js?v=combatfeel1';
+import {paint,artReady} from './art.js?v=combatfeel1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -111,6 +111,11 @@ function resetSave(){
   }
   location.reload();
 }
+function manageSave(){
+  $('saveManager').querySelector('details').open=false;
+  $('saveManager').showModal();
+}
+$('manageSave').onclick=manageSave;
 $('resetSave').onclick=resetSave;
 window.addEventListener('storage',e=>{if(e.key===resetKey)location.reload();});
 function canPrepare(){
@@ -158,10 +163,10 @@ function musicScene(){
   if(!musicOn || title || paused || background || document.hidden || g.phase==='lost')return '';
   return g.phase==='ending'?'ending':g.phase==='boss'?'boss':'walk';
 }
-function thump(volume,pitch=95){
+function thump(volume,pitch=95,type='sine'){
   if(!audio)return;
   const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
-  osc.frequency.setValueAtTime(pitch,now);osc.frequency.exponentialRampToValueAtTime(34,now+.14);
+  osc.type=type;osc.frequency.setValueAtTime(pitch,now);osc.frequency.exponentialRampToValueAtTime(34,now+.14);
   gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.001,now+.16);
   osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.17);
 }
@@ -240,7 +245,7 @@ function sync(){
     const toggle=document.createElement('button');
     function label(){toggle.textContent='♫ 배경음악 '+(musicOn?'켜짐':'꺼짐');toggle.setAttribute('aria-pressed',String(musicOn));}
     toggle.onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('arcade.duo.music',musicOn?'on':'off');}catch{}label();};
-    label();buttons.append(toggle);button('세이브 초기화',resetSave);
+    label();buttons.append(toggle);button('기록 관리',manageSave);
   }
   if(state==='lost' && unlockedRole===0 && !g.lossCounted){
     g.lossCounted=true;losses=Math.min(5,losses+1);
@@ -258,7 +263,7 @@ function sync(){
     const kit=starterMenu();
     const role=roleMenu(state==='reveal'?Math.min(2,g.role+1):g.role);
     if(canPrepare())button('산책 준비',()=>showBook(role,kit));
-    else button('세이브 초기화',resetSave);
+    else button('기록 관리',manageSave);
     button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit,role),'play');
   }
   buttons.firstChild?.focus({preventScroll:true});
@@ -275,6 +280,7 @@ $('dash').onpointerdown=e=>{e.preventDefault();if(!paused)commandDog(g);};
 $('dash').onclick=e=>{if(e.detail===0&&!paused)commandDog(g);};
 window.addEventListener('keydown',e=>{
   if(title)return;
+  if($('saveManager').open)return;
   if(e.code==='Escape' && ['intro','wave','boss'].includes(g.phase)){if(!e.repeat)$('pause').click();return;}
   if(paused||!['wave','boss'].includes(g.phase))return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
@@ -319,7 +325,7 @@ window.addEventListener('focus',()=>{background=false;});
 window.addEventListener('blur',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
 function frame(now){
   const elapsed=last?Math.min(.1,(now-last)/1000):0;last=now;
-  if(!title&&!paused){
+  if(!title&&!paused && now>=(g.hitPauseUntil||0)){
     carry+=elapsed;
     while(carry>=1/60){
       const x=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
@@ -329,7 +335,14 @@ function frame(now){
       step(g,1/60,{x:touch?drag.dx:x,y:touch?drag.dy:y});carry-=1/60;
       if(g.rescued!==rescued)thump(.12,250);
       else if(g.perfect!==perfect)thump(.095,420);
-      else if(g.impactAt!==impact && g.time-(g.lastImpactSound??-1)>.14){thump(.038,140);g.lastImpactSound=g.time;}
+      else if(g.impactAt!==impact && g.time-(g.lastImpactSound??-1)>.14){
+        const heavy=g.heavyAt===g.time;
+        thump(heavy?.115:.075,g.role===1?370:185,heavy?'triangle':'sine');
+        if(heavy && g.time-(g.lastAccent??-1)>.30 && ['wave','boss'].includes(g.phase)){
+          g.lastAccent=g.time;g.hitPauseUntil=now+40;carry=0;
+        }
+        g.lastImpactSound=g.time;
+      }
       if([3.3,3.9].some(t=>before<t&&g.ending>=t))thump(.13);
     }
   }
