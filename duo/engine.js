@@ -82,7 +82,7 @@ export function commandDog(g,point){
   if(!['wave','boss'].includes(g.phase))return;
   if(g.role!==2){
     if(g.role===0 && g.dash<=0){
-      if(point){const a=Math.atan2(point.y-g.y,point.x-g.x);g.dx=Math.cos(a);g.dy=Math.sin(a);}
+      g.aimedRush=point?Math.atan2(point.y-g.y,point.x-g.x):null;
       g.dashBuffer=.14;
     }
     if(g.role===1 && g.blast<=0){g.pulse=true;g.blast=g.relics.includes(0)?2:3;}
@@ -166,8 +166,9 @@ export function step(g,dt,input={}) {
   let x=input.x||0,y=input.y||0,n=Math.hypot(x,y);
   g.moving=Boolean(n || g.rush>0);
   if(n && g.rush<=0){g.dx=x/n;g.dy=y/n;}
-  if(input.dash)g.dashBuffer=.14;
+  if(input.dash){g.dashBuffer=.14;g.aimedRush=null;}
   if(g.dashBuffer>0 && g.dash<=0){
+    if(g.aimedRush!=null){g.dx=Math.cos(g.aimedRush);g.dy=Math.sin(g.aimedRush);g.aimedRush=null;}
     const danger=g.enemies.some(e=>distance(e,g)<32) ||
       g.rings.some(r=>!r.hit && !inRingGap(r,g) && Math.abs(distance(r,g)-r.r)<16) ||
       (g.star && g.star.at-g.time<.18 && distance(g.star,g)<40);

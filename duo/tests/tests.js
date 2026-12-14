@@ -82,6 +82,10 @@ test('전사 검격과 마법사 마탄은 사거리와 수련 효과가 다르�
     else{check(g.shots.length===1);run(g,25);check(e.hp===16);commandDog(g);step(g,dt);check(e.hp===11);}
   }
 });
+test('이동 중 반대쪽을 찍은 칼 돌진은 조준 방향을 유지한다',()=>{
+  const g=createGame();g.phase='wave';g.spawn=99;
+  commandDog(g,{x:g.x-80,y:g.y});run(g,8,{x:1});check(g.x<320&&g.dx===-1);
+});
 await artReady;
 test('부담이 큰 구간 뒤에는 출현 간격 증가',()=>{const g=game();g.time=34;const peak=pacing(g);g.time=45;check(pacing(g).interval>peak.interval);});
 test('난이도 선택 및 저체력 피격 후 회복 시간',()=>{const g=game();g.time=35;g.mode='hard';const hard=pacing(g);g.mode='gentle';check(pacing(g).cap<hard.cap);
