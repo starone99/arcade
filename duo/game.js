@@ -110,7 +110,8 @@ function sync(){
   const t=Math.floor(g.time);
   $('hud').hidden=title;
   $('timer').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
-  $('life').textContent=g.hp;$('level').textContent='Lv.'+g.level;
+  $('life').textContent=(g.hp<=3?'! ':'')+g.hp;
+  $('life').classList.toggle('critical',g.hp<=3);$('level').textContent='Lv.'+g.level;
   $('meters').hidden=title;$('health').value=g.hp;$('xp').max=levelCost(g.level);$('xp').value=g.xp;
   if(state===screen)return;
   screen=state;clearInput();const panel=$('panel');

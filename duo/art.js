@@ -257,6 +257,14 @@ export function paint(c,g,title=false){
     }
   }
   c.restore();
+  if(wide && g.lastHit && g.time-g.lastHit.at<.65 && g.noticeUntil<=g.time){
+    const age=g.time-g.lastHit.at;
+    const px=(g.x-view.x)*view.scale,py=(g.y-view.y)*view.scale;
+    c.save();c.textAlign='center';c.font='bold 18px system-ui';c.lineWidth=4;
+    const y=Math.max(20,py-38-(reducedMotion.matches?0:age*14));
+    c.strokeStyle='#63252d';c.fillStyle='#fff2df';
+    c.strokeText('−'+g.lastHit.amount,px,y);c.fillText('−'+g.lastHit.amount,px,y);c.restore();
+  }
   const tracked=g.boss||g.keeper;
   if(tracked && wide && tracked.hp>0){
     const sx=(tracked.x-view.x)*view.scale,sy=(tracked.y-view.y)*view.scale;

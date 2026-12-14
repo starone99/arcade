@@ -81,3 +81,5 @@ main:has(.panel:not([hidden])) footer{visibility:hidden}
 .coverCopy .fanCredit{grid-column:1/-1;font-size:15px;font-weight:700;color:#fff8df;background:#172e48;padding:3px 9px;border-radius:6px}
 .coverCopy:has(.fanCredit) h1{grid-column:1/-1}
 .choiceIcon{display:inline-block;width:26px;height:26px;margin-right:6px;vertical-align:middle}
+
+#life.critical{color:#832c30;background:#ffe0cf;border-radius:5px;padding-right:3px}

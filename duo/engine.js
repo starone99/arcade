@@ -193,6 +193,7 @@ function impact(g,target){
 }
 function hit(g,damage=1) {
   if(g.immune>0 || g.rush>0) return;
+  g.lastHit={at:g.time,amount:Math.min(g.hp,damage)};
   g.hp=Math.max(0,g.hp-damage); g.immune=1.2+(g.role===0?.18*g.skills[2]:0); if(g.hp<=4)g.relief=7;
   if(g.hp===0 && !g.rescued){
     g.rescued=true;g.hp=1;g.immune=2.5;notice(g,'친구가 지켜줬어!  ♥ 1');
