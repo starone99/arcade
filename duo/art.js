@@ -8,7 +8,7 @@ function line(c,points,color,width){
   points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.strokeStyle=ink;c.lineWidth=2;
 }
 function load(name){
-  const image=new Image();image.src=new URL('./media/'+name+'.webp?v='+ (name==='motion'?'stride2':'smile1'),import.meta.url);return image;
+  const image=new Image();image.src=new URL('./media/'+name+'.webp?v='+ (name==='motion'?'maltese2':'smile1'),import.meta.url);return image;
 }
 const cast=load('cast'),meadow=load('meadow'),motion=load('motion');
 export const artReady=Promise.all([cast.decode(),meadow.decode(),motion.decode()]);
@@ -22,7 +22,7 @@ function sprite(c,x,y,scale,type,lift=false,flip=false){
   c.restore();
 }
 // Grip anchors are in sprite-cell pixels, measured at the forward paw in each pose.
-const grips=[[[.19,-.28],[.29,-.42],[.25,-.32],[.38,-.42]],[[.23,-.25],[.28,-.31],[.27,-.3],[.36,-.39]]];
+const grips=[[[.23,-.26],[.23,-.26],[.24,-.36],[.39,-.42]],[[.23,-.25],[.28,-.31],[.27,-.3],[.36,-.39]]];
 function heldWeapon(c,row,frame,size,swing,tier){
   const [x,y]=grips[row][frame];
   c.save();c.translate(x*size,y*size);c.scale(size/80,size/80);
