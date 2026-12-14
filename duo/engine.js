@@ -357,7 +357,10 @@ export function step(g,dt,input={}) {
   }
   if(g.drops.length)pickupRelics(g);
   if(g.phase==='wave' && g.seals===3){
-    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];const bossHp=Math.round(((g.role===1?95:g.role===0?375:350)+15*g.ascent)*(1+.75*g.pressure));g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false,zones:[],pattern:0,nextPattern:g.time+.35};
+    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];
+    const scaledHp=Math.round(((g.role===1?95:g.role===0?375:350)+15*g.ascent)*(1+.75*g.pressure));
+    const bossHp=g.role===1?scaledHp:scaledHp*2;
+    g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false,zones:[],pattern:0,nextPattern:g.time+.35};
   }
   if(g.phase==='wave' && g.hunt>=huntQuota(g) && !g.keeper)spawn(g,true);
   if(g.phase==='wave' && g.spawn<=0){
