@@ -4,7 +4,7 @@ const out=document.querySelector('#results'), failures=[];
 function check(condition){if(!condition)throw Error('예상과 다른 결과');}
 function test(name,fn){try{fn();out.textContent+='PASS '+name+'\n';}catch(e){failures.push(name);out.textContent+='FAIL '+name+' '+e+'\n';}}
 const dt=1/60;
-function game(){const g=createGame(()=>.5);g.phase='wave';g.spawn=100;return g;}
+function game(){const g=createGame(()=>.5,'normal',0,0,2);g.phase='wave';g.spawn=100;return g;}
 function run(g,n,input){for(let i=0;i<n;i++)step(g,dt,input);}
 function enemy(g,offset,hp){const e={x:g.x+offset,y:g.y,hp,speed:1};g.enemies.push(e);return e;}
 test('실루엣 연출 후 웨이브 시작',()=>{const g=createGame();run(g,179);check(g.phase==='intro');run(g,3);check(g.phase==='wave');});
@@ -72,6 +72,14 @@ test('수첩 도장 해금, 세 갈림길 보상과 중복 선택 방지',()=>{
   for(let i=0;i<3;i++){const g=game();g.phase='fork';g.hp=4;chooseTrail(g,i);chooseTrail(g,i);
     check(g.trail===i && g.hp===(i===0?7:4) && g.recallBonus===(i===1?2:0));
     if(i===2)check(g.phase==='treasure'&&g.offers.length===3);
+  }
+});
+test('전사 검격과 마법사 마탄은 사거리와 수련 효과가 다르다',()=>{
+  for(const role of [0,1]){
+    const g=createGame(()=>.5,'normal',0,0,role);g.phase='choice';upgrade(g,0);g.spawn=100;
+    const e=enemy(g,130,20);step(g,dt);
+    if(role===0){check(g.shots.length===0&&e.hp===20);e.x=g.x+65;step(g,dt);check(e.hp===14);}
+    else{check(g.shots.length===1);run(g,25);check(e.hp===16);commandDog(g);step(g,dt);check(e.hp===11);}
   }
 });
 await artReady;

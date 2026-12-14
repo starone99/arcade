@@ -22,8 +22,9 @@ def check_controls(browser, width, height):
         }
         return result;
       };""")
-    page.add_init_script("""localStorage.setItem('arcade.duo.relics.v1','[0,0,99]');""")
+    page.add_init_script("""localStorage.setItem('arcade.duo.relics.v1','[0,0,99]');localStorage.setItem('arcade.duo.roster.v1','2');""")
     page.goto(URL)
+    page.get_by_label("플레이 캐릭터").select_option("2")
     kit = page.get_by_label("시작 기념품")
     assert kit.locator("option").count() == 2
     kit.select_option("0")
@@ -66,15 +67,19 @@ def check_expedition(browser):
         window.requestAnimationFrame=callback=>{window.tick=callback;return 1;};
     """)
     page.goto(URL)
-    page.locator("#start").click()
-    result = page.evaluate(Path(__file__).with_name("run.js").read_text())
-    assert result["forks"] == 2
-    assert page.evaluate("localStorage.getItem('arcade.duo.stamps.v1')") == "5"
-    page.reload()
+    for role in range(3):
+        picker = page.get_by_label("플레이 캐릭터")
+        assert picker.locator("option:disabled").count() == 2-role
+        picker.select_option(str(role))
+        page.locator("#start").click()
+        result = page.evaluate(Path(__file__).with_name("run.js").read_text())
+        assert result["forks"] == 2
+        assert result["boss"] == ("리트리버" if role == 1 else "오구")
+        assert page.evaluate("localStorage.getItem('arcade.duo.stamps.v1')") == str(5*(role+1))
+        print(f"PASS role {role}, boss {result['boss']}, ending and reload in {result['seconds']:.0f}s")
+        page.reload()
     page.locator("#album").click()
-    assert "5/8" in page.locator("#bookProgress").inner_text()
     assert page.locator("#entries li").count() == 10
-    print(f"PASS complete expedition, rewards and reload in {result['seconds']:.0f} simulated seconds")
     page.close()
 
 

@@ -8,6 +8,18 @@ export function camera(g){
 }
 export const walls = [{x:-140,y:85,w:105,h:24},{x:840,y:480,w:105,h:24}];
 export const skills = ['먼지씨 궤도', '치즈냥 돌격', '푸들이의 응원'];
+export const training=[
+  [['묵직한 검날','검격 피해 +1'],['쾌속 검술','검격 간격 단축'],['방패 자세','피격 후 보호 연장']],
+  [['별빛 결정','마탄 피해 +1'],['속성 주문','시전 간격 단축'],['파동 증폭','파동 범위·피해 증가']],
+  skills.map((name,i)=>[name,['궤도 피해','직선 관통','체력 회복'][i]])
+];
+export const relicEffect=(role,id)=>[
+  ['기술 대기 −1초','검격 피해 +1','검격 가속','검격 범위 +20','회복 +1','돌진 피해 +3','이동 +15%','검격 가속','대장 회복','돌진 폭 증가'],
+  ['기술 대기 −1초','마탄 반사 +1','시전 가속','파동 범위 +20','회복 +1','파동 피해 +4','이동 +15%','시전 가속','대장 회복','파동 범위 증가'],
+  ['대기 −1초','반사 +1','지원 가속','범위 +20','회복 +1','귀환 피해 +4','이동 +15%','공 발사 가속','대장 회복','귀환 폭 +50%']
+][role][id];
+export const roster=['리트리버 · 전사','몰티즈 · 마법사','몰티즈 & 리트리버'];
+export const bossName=g=>g.role===1?'리트리버':'오구';
 export const trails=[
   {name:'꽃밭',perk:'체력 +3',tint:'#ffe5a5'},
   {name:'돌개길',perk:'귀환 피해 +2',tint:'#b4e9ec'},
@@ -55,8 +67,8 @@ export function pacing(g){
   const density=(rest?.62:cycle>29?1.55:1)*(modes[g.mode]||1)*(1+.08*g.ascent);
   return {interval:1/((1.65+1.5*progress)*density), cap:Math.ceil((12+36*progress)*density)};
 }
-export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0) {
-  return {seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
+export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,role=0) {
+  return {role,blast:0,pulse:false,seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
     dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],offers:[],level:1,xp:0,kills:0,skills:[0,0,0],enemies:[],shots:[],fx:[],rings:[],
     rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:90,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
@@ -68,6 +80,14 @@ function move(p,dx,dy,r) {
 }
 export function commandDog(g,point){
   if(!['wave','boss'].includes(g.phase))return;
+  if(g.role!==2){
+    if(g.role===0 && g.dash<=0){
+      if(point){const a=Math.atan2(point.y-g.y,point.x-g.x);g.dx=Math.cos(a);g.dy=Math.sin(a);}
+      g.dashBuffer=.14;
+    }
+    if(g.role===1 && g.blast<=0){g.pulse=true;g.blast=g.relics.includes(0)?2:3;}
+    return;
+  }
   const d=g.dog;
   if(d.state==='out'||d.state==='wait'){
     d.state='back';d.hits.clear();return;
@@ -127,7 +147,7 @@ function impact(g,target){
 }
 function hit(g,damage=1) {
   if(g.immune>0 || g.rush>0) return;
-  g.hp=Math.max(0,g.hp-damage); g.immune=1.2; if(g.hp<=4)g.relief=7;
+  g.hp=Math.max(0,g.hp-damage); g.immune=1.2+(g.role===0?.18*g.skills[2]:0); if(g.hp<=4)g.relief=7;
   if(g.hp===0 && !g.rescued){
     g.rescued=true;g.hp=1;g.immune=2.5;notice(g,'친구가 지켜줬어!  ♥ 1');
   }else if(g.hp===0)g.phase='lost';
@@ -142,7 +162,7 @@ export function step(g,dt,input={}) {
   if(g.phase==='ending') {g.ending+=dt;return;}
   if(!['wave','boss'].includes(g.phase)) return;
   g.time+=dt;
-  for(const k of ['dash','rush','dashBuffer','relief','immune','spawn','claw','ball','support']) g[k]-=dt;
+  for(const k of ['blast','dash','rush','dashBuffer','relief','immune','spawn','claw','ball','support']) g[k]-=dt;
   let x=input.x||0,y=input.y||0,n=Math.hypot(x,y);
   g.moving=Boolean(n || g.rush>0);
   if(n && g.rush<=0){g.dx=x/n;g.dy=y/n;}
@@ -185,36 +205,42 @@ export function step(g,dt,input={}) {
     if(k.kind===2&&!g.star)g.star={x:g.x,y:g.y,at:g.time+1.15};
   }
   const targets=g.boss?[g.boss]:g.enemies;
-  advanceDog(g,dt,targets);
+  if(g.role===2)advanceDog(g,dt,targets);
+  if(g.role===1 && g.pulse){
+    const radius=(g.relics.includes(9)?230:185)+12*g.skills[2]+(g.relics.includes(3)?20:0);
+    for(const e of targets)if(distance(g,e)<radius){e.hp-=5+2*g.skills[2]+g.recallBonus+(g.relics.includes(5)?4:0);impact(g,e);}
+    g.fx.push({kind:'pulse',x:g.x,y:g.y,t:.35,radius});g.pulse=false;
+  }
   for(const e of targets){
     const d=Math.max(1,distance(e,g)),speed=e.speed||23;
+    if(e===g.boss && g.role===1 && e.beat<.65 && !(e.burstUntil>g.time))continue;
     if(e.burstUntil>g.time){
-      const bx=e.ax-e.x,by=e.ay-e.y,scale=Math.min(1,190*dt/Math.max(1,Math.hypot(bx,by)));
+      const bx=e.ax-e.x,by=e.ay-e.y,scale=Math.min(1,(e===g.boss?430:190)*dt/Math.max(1,Math.hypot(bx,by)));
       move(e,bx*scale,by*scale,10);
     }else move(e,(g.x-e.x)/d*speed*dt,(g.y-e.y)/d*speed*dt,10);
     if(d<23) hit(g);
-    if(g.rush>0 && d<37){
-      if(!e.rushed || g.time-e.rushed>.3){e.hp-=g.relics.includes(5)?6:3;e.rushed=g.time;impact(g,e);}
+    if(g.rush>0 && d<(g.role===0&&g.relics.includes(9)?55:37)){
+      if(!e.rushed || g.time-e.rushed>.3){e.hp-=(g.relics.includes(5)?6:3)+g.recallBonus;e.rushed=g.time;impact(g,e);}
     }
   }
   if(g.phase==='lost') return;
   const nearest=targets.reduce((best,e)=>!best||distance(e,g)<distance(best,g)?e:best,null);
-  const reach=g.relics.includes(3)?83:63;
-  if(nearest && g.claw<=0 && distance(nearest,g)<reach){
-    for(const e of targets) if(distance(e,g)<reach){e.hp-=2;impact(g,e);}
-    g.clawAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);
-    g.fx.push({kind:'claw',x:g.x,y:g.y,a:g.clawAngle,t:.2});g.claw=.45;
+  const reach=(g.role===0?90:63)+(g.relics.includes(3)?20:0);
+  if(g.role!==1 && nearest && g.claw<=0 && distance(nearest,g)<reach){
+    for(const e of targets) if(distance(e,g)<reach){e.hp-=g.role===0?5+g.skills[0]+Number(g.relics.includes(1)):2;impact(g,e);}
+    g.lastSlash=g.time;g.clawAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);
+    g.fx.push({kind:'claw',x:g.x,y:g.y,a:g.clawAngle,t:.2});g.claw=g.role===0?.32/(1+.15*g.skills[1]+.2*Number(g.relics.includes(2))+.3*Number(g.relics.includes(7))):.45;
   }
-  if(nearest && g.ball<=0 && g.dog.state==='follow'){g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.dog.x,y:g.dog.y,target:nearest,used:[],bounces:1+Number(g.relics.includes(1))+Math.floor(g.level/5)});g.ball=g.relics.includes(7)?.69:.92;}
+  if(g.role!==0 && nearest && g.ball<=0 && g.dog.state==='follow'){g.lastCast=g.time;g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.role===1?g.x:g.dog.x,y:g.role===1?g.y:g.dog.y,target:nearest,used:[],bounces:1+Number(g.relics.includes(1))+Math.floor(g.level/5)});g.ball=(g.role===1?.62/(1+.14*g.skills[1]+.2*Number(g.relics.includes(2))):.92)*(g.relics.includes(7)?.75:1);}
   for(const s of g.shots){
     if(!targets.includes(s.target)||s.target.hp<=0) s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
     if(!s.target){s.done=true;continue;}
     const d=distance(s,s.target);
-    if(d<=350*dt+8){s.target.hp-=2;impact(g,s.target);s.used.push(s.target);s.target=null;if(s.bounces--<=0)s.done=true;}
+    if(d<=350*dt+8){s.target.hp-=g.role===1?3+g.skills[0]:2;impact(g,s.target);s.used.push(s.target);s.target=null;if(s.bounces--<=0)s.done=true;}
     else {s.angle=Math.atan2(s.target.y-s.y,s.target.x-s.x);s.x+=(s.target.x-s.x)/d*350*dt;s.y+=(s.target.y-s.y)/d*350*dt;}
   }
   g.shots=g.shots.filter(s=>!s.done);
-  if(g.support<=0){
+  if(g.role===2 && g.support<=0){
     g.support=g.relics.includes(2)?.48:.65;
     for(const e of targets) if(g.skills[0] && distance(e,g)<70)e.hp-=Math.sqrt(g.skills[0]);
     if(nearest && g.skills[1]) {
@@ -232,6 +258,12 @@ export function step(g,dt,input={}) {
   if(g.boss){
     const b=g.boss;
     if(b.hp<=0){g.phase='ending';g.rings=[];return;}
+    if(g.role===1){
+      if((b.beat>.65 && !(b.burstUntil>g.time)) || b.ax===undefined){b.ax=g.x;b.ay=g.y;}
+      b.beat-=dt;
+      if(b.beat<=0){b.burstUntil=g.time+.7;b.beat=2.8;}
+      return;
+    }
     // Aim the opening during wind-up, then hold it for both beats.
     if(b.gap===undefined || (!b.second && b.beat<=.65 && !b.aimed)){
       b.gap=Math.atan2(g.y-b.y,g.x-b.x);b.aimed=b.beat<=.65;

@@ -1,10 +1,10 @@
-import {createGame,step,upgrade,skills,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,keepers,huntQuota,chooseTrail,rankFor} from './engine.js?v=trail1';
-import {paint,artReady} from './art.js?v=trail1';
+import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=roles1';
+import {paint,artReady} from './art.js?v=roles1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
 $('hint').textContent=touchUI?'드래그 이동 · 탭 보내기':'WASD 이동 · 클릭 보내기 · Space 호출';
-const keys=new Set(), descriptions=['궤도 피해','직선 관통','체력 회복'];
+const keys=new Set();
 const collectionKey='arcade.duo.relics.v1';
 let collection=[];
 try{
@@ -19,6 +19,19 @@ function remember(id){
 const ascentKey='arcade.duo.ascent.v1';
 let unlockedAscent=0;
 try{unlockedAscent=Math.min(5,Math.max(0,parseInt(localStorage.getItem(ascentKey),10)||0));}catch{}
+const roleKey='arcade.duo.roster.v1';
+let unlockedRole=unlockedAscent>0?1:0;
+try{unlockedRole=Math.max(unlockedRole,Math.min(2,parseInt(localStorage.getItem(roleKey),10)||0));}catch{}
+function roleMenu(selected){
+  const menu=document.createElement('select');menu.setAttribute('aria-label','플레이 캐릭터');
+  roster.forEach((name,i)=>{
+    const option=new Option(name+(i>unlockedRole?(i===1?' · 오구 클리어':' · 리트리버 보스 클리어'):''),String(i));
+    option.disabled=i>unlockedRole;menu.add(option);
+  });
+  menu.value=String(selected);return menu;
+}
+const openingRole=roleMenu(0);
+$('mode').parentElement.before(openingRole);
 const stampKey='arcade.duo.stamps.v1';
 function readStamps(){
   try{return Math.max(0,parseInt(localStorage.getItem(stampKey),10)||0);}catch{return 0;}
@@ -31,11 +44,11 @@ function album(){
 $('album').textContent=album();
 $('album').onclick=()=>{
   $('bookProgress').textContent=album()+' · 발견 '+collection.length+'/'+relics.length;
-  $('entries').replaceChildren(...relics.map(([name,description],i)=>{
+  $('entries').replaceChildren(...relics.map(([name],i)=>{
     const entry=document.createElement('li');
     const locked=i>=7+rankFor(stamps);
     entry.dataset.symbol='item'+[0,1,2,3,4,5,0,1,4,2][i];
-    entry.textContent=name+' · '+(locked?[3,8,16][i-7]+'도장 해금':description);
+    entry.textContent=name+' · '+(locked?[3,8,16][i-7]+'도장 해금':relicEffect(Number(openingRole.value),i));
     if(collection.includes(i))entry.textContent+=' ✓';
     return entry;
   }));
@@ -65,8 +78,9 @@ function thump(volume,pitch=95){
   osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.17);
 }
 function clearInput(){keys.clear();drag=null;dash=false;$('stick').hidden=true;}
-function start(kit=openingKit,ascent=openingAscent){
-  g=createGame(Math.random,$('mode')?.value||g.mode,Number(ascent.value),stamps);credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
+function start(kit=openingKit,ascent=openingAscent,role=openingRole){
+  g=createGame(Math.random,$('mode')?.value||g.mode,Number(ascent.value),stamps,Math.min(unlockedRole,Number(role.value)));credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
+  $('hint').textContent=g.role===2?(touchUI?'드래그 이동 · 탭 보내기':'WASD 이동 · 클릭 보내기 · Space 호출'):(touchUI?'드래그 이동 · 탭 기술':'WASD 이동 · Space 기술');
   title=false;paused=false;carry=0;clearInput();
   try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}
   sync();
@@ -75,16 +89,17 @@ function sync(){
   const state=title?'title':paused?'pause':g.phase==='ending'&&g.ending>=3?'reveal':g.phase;
   $('pause').hidden=title||!['intro','wave','boss'].includes(g.phase);
   const dog=g.dog;
-  $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||dog.cool>0||dog.state==='back';
-  $('dash').textContent=dog.cool>0?'준비 '+dog.cool.toFixed(1)+'초':dog.state==='back'?'귀환':dog.state==='follow'?'보내기':'부르기';
-  $('dash').dataset.symbol=dog.state==='follow'?'ball':'whistle';
+  const cooldown=g.role===2?dog.cool:g.role===1?g.blast:g.dash;
+  $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||cooldown>0||(g.role===2&&dog.state==='back');
+  $('dash').textContent=cooldown>0?'준비 '+cooldown.toFixed(1)+'초':g.role===0?'칼 돌진':g.role===1?'별빛 파동':dog.state==='back'?'귀환':dog.state==='follow'?'보내기':'부르기';
+  $('dash').dataset.symbol=g.role===0?'item5':g.role===1?'item1':dog.state==='follow'?'ball':'whistle';
   const earned=g.seals+(g.phase==='ending'?2:0);
   if(earned>credited){
     stamps=Math.max(stamps,readStamps())+earned-credited;credited=earned;
     try{localStorage.setItem(stampKey,String(stamps));}catch{}
   }
   $('mission').hidden=title||g.phase==='intro';
-  $('objective').textContent=g.seals===3?'최종 보스 · 오구':g.keeper?keepers[g.trail]+' 격파':trails[g.trail].name+' · 먼지 '+Math.min(g.hunt,huntQuota(g))+'/'+huntQuota(g);
+  $('objective').textContent=g.seals===3?'최종 보스 · '+bossName(g):g.keeper?keepers[g.trail]+' 격파':trails[g.trail].name+' · 먼지 '+Math.min(g.hunt,huntQuota(g))+'/'+huntQuota(g);
   $('seals').textContent='발도장 '+g.seals+'/3';
   const t=Math.floor(g.time);
   $('hud').hidden=title;
@@ -98,15 +113,18 @@ function sync(){
   panel.replaceChildren();const h=document.createElement('h2'),p=document.createElement('p'),buttons=document.createElement('div');
   buttons.id='choices';panel.append(h,p,buttons);
   function button(label,action,symbol){const b=document.createElement('button');b.textContent=label;b.onclick=action;if(symbol!==undefined)b.dataset.symbol=symbol;buttons.append(b);}
-  if(state==='choice'){h.textContent='친구 선택';skills.forEach((s,i)=>button(s+' +1 · '+descriptions[i],()=>{upgrade(g,i);sync();},'friend'+i));}
+  if(state==='choice'){
+    h.textContent=['전사 수련','마법 수련','친구 선택'][g.role];
+    training[g.role].forEach(([name,detail],i)=>button(name+' +1 · '+detail,()=>{upgrade(g,i);sync();},g.role===2?'friend'+i:'item'+[3,2,5][i]));
+  }
   if(state==='fork'){
     h.textContent='다음 산책길';p.textContent='발도장 '+g.seals+'/3';
-    trails.forEach((trail,i)=>button(trail.name+' · '+trail.perk,()=>{chooseTrail(g,i);sync();},['item4','item5','item1'][i]));
+    trails.forEach((trail,i)=>button(trail.name+' · '+(i===1?['돌진 피해 +2','파동 피해 +2',trail.perk][g.role]:trail.perk),()=>{chooseTrail(g,i);sync();},['item4','item5','item1'][i]));
   }
   if(state==='treasure'){
     h.textContent='기념품 선택';
     p.textContent='발견한 기념품은 다음 판에 선택 가능';
-    for(const id of g.offers)button(relics[id][0]+' · '+['대기 −1초','반사 +1','지원 가속','범위 +20','회복 +1','귀환 피해 +4','이동 +15%','공 발사 가속','대장 회복','귀환 폭 +50%'][id],()=>{takeRelic(g,id);remember(id);sync();},'item'+[0,1,2,3,4,5,0,1,4,2][id]);
+    for(const id of g.offers)button(relics[id][0]+' · '+relicEffect(g.role,id),()=>{takeRelic(g,id);remember(id);sync();},'item'+[0,1,2,3,4,5,0,1,4,2][id]);
   }
   if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();},'play');}
   if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치 · 아슬아슬 회피 '+g.perfect+'회';}
@@ -116,7 +134,11 @@ function sync(){
       try{localStorage.setItem(ascentKey,String(unlockedAscent));}catch{}
     }
     panel.style.background='linear-gradient(transparent 45%,#102526ee)';panel.style.alignContent='end';panel.style.color='white';panel.style.paddingBottom='3%';
-    h.textContent='“나 이제 일어나도 돼?”';p.textContent='“잠깐. 리트리버도 보스 하고 싶대.”';
+    h.textContent=g.role===1?'리트리버　“다음엔 같이 놀자!”':'오구　“나 이제 일어나도 돼?”';
+    p.textContent=g.role===1?'몰티즈　“응, 이번엔 한 팀이야.”':'몰티즈　“잠깐. 리트리버도 보스 하고 싶대.”';
+    const next=Math.min(2,g.role+1);
+    if(next>unlockedRole){unlockedRole=next;p.append(document.createElement('br'),roster[next]+' 해금');try{localStorage.setItem(roleKey,String(next));}catch{}}
+
   }else panel.removeAttribute('style');
   if(state==='lost'||state==='reveal'){
     p.append(document.createElement('br'),album());
@@ -124,7 +146,8 @@ function sync(){
     if(collection.length){p.append(document.createElement('br'),'기념품 도감 '+collection.length+' / '+relics.length+'　');buttons.append(kit);}
     const ascent=ascentMenu();ascent.value=String(g.ascent);
     if(unlockedAscent)buttons.append(ascent);
-    button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit,ascent),'play');
+    const role=roleMenu(state==='reveal'?Math.min(2,g.role+1):g.role);buttons.prepend(role);
+    button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit,ascent,role),'play');
   }
   buttons.firstChild?.focus({preventScroll:true});
 }

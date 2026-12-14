@@ -1,4 +1,4 @@
-import {W,H,walls,gapHalfWidth,arena,camera,trails} from './engine.js?v=trail1';
+import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=roles1';
 const ink='#172d30', cream='#fff3d7';
 function oval(c,x,y,a,b,color,stroke=true){
   c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fillStyle=color;c.fill();if(stroke)c.stroke();
@@ -21,19 +21,39 @@ function sprite(c,x,y,scale,type,lift=false,flip=false){
   c.drawImage(cast,(i%3)*256,Math.floor(i/3)*256,256,256,-size/2,-size/2,size,size);
   c.restore();
 }
+// Grip anchors are in sprite-cell pixels, measured at the forward paw in each pose.
+const grips=[[[.19,-.28],[.29,-.42],[.25,-.32],[.38,-.42]],[[.23,-.25],[.28,-.31],[.27,-.3],[.36,-.39]]];
+function heldWeapon(c,row,frame,size,swing){
+  const [x,y]=grips[row][frame];
+  c.save();c.translate(x*size,y*size);c.scale(size/80,size/80);
+  c.rotate(row===1?.4+swing*1.05:.26+swing*.3);c.lineJoin='round';c.lineCap='round';
+  if(row===1){
+    c.beginPath();c.moveTo(-3,-4);c.lineTo(-4,-27);c.lineTo(0,-36);c.lineTo(4,-27);c.lineTo(3,-4);c.closePath();
+    c.fillStyle='#d6f0f2';c.fill();c.lineWidth=2;c.strokeStyle=ink;c.stroke();
+    line(c,[[0,4],[0,-6]],'#8a5745',4);line(c,[[-6,-5],[6,-5]],'#c18a35',4);
+  }else{
+    line(c,[[0,5],[0,-29]],ink,5);line(c,[[0,5],[0,-29]],'#b08053',2.5);
+    c.beginPath();
+    for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?4:8;const px=Math.cos(a)*r,py=-29+Math.sin(a)*r;i?c.lineTo(px,py):c.moveTo(px,py);}
+    c.closePath();c.fillStyle='#ffe092';c.fill();c.strokeStyle='#70487e';c.lineWidth=2;c.stroke();
+  }
+  c.restore();
+}
 // The feet share a baseline in all twelve frames.
-function pose(c,row,frame,x,y,size,flip=false,angle=0,stretch=1){
+function pose(c,row,frame,x,y,size,flip=false,angle=0,stretch=1,armed=false,swing=0){
   if(!motion.naturalWidth)return;
   c.save();c.translate(x,y);c.scale(flip?-1:1,1);c.rotate(angle);
   c.scale(stretch,1/stretch);
+  if(armed)heldWeapon(c,row,frame,size,swing);
   c.drawImage(motion,frame*256,row*256,256,256,-size/2,-size*.90,size,size);
   c.restore();
 }
 function hero(c,g,row,x,y,size,end){
   const clock=end?g.ending:g.time, stride=Math.floor(clock*8)%2;
-  const remaining=row===0?g.claw-.25:g.ball-.72;
+  const slash=g.role===0||(g.role===2&&row===0);
+  const remaining=.2-(g.time-((slash?g.lastSlash:g.lastCast)??-Infinity));
   const attack=!end && remaining>0;
-  const angle=row===0?g.clawAngle:g.ballAngle;
+  const angle=g.role===0?g.clawAngle:g.role===1?g.ballAngle:row===0?g.clawAngle:g.ballAngle;
   const flip=attack && angle!==undefined?Math.cos(angle)<0:g.dx<0;
   const leap=attack?Math.sin(Math.PI*Math.min(1,remaining/.2)):0;
   let frame=0,stretch=1,tilt=0,hop=0;
@@ -44,7 +64,7 @@ function hero(c,g,row,x,y,size,end){
   }else if(attack){frame=3;x+=(flip?-1:1)*leap*7;tilt=-leap*.07;}
   else if(!end && g.moving){frame=1+stride;hop=stride?0:3;}
   else {stretch=1+Math.sin(clock*3)*.018;}
-  pose(c,row,frame,x,y-hop,size,flip,tilt,stretch);
+  pose(c,row,frame,x,y-hop,size,flip,tilt,stretch,!end,leap);
 }
 export function bossFrame(beat,sinceSlam,defeated){
   if(defeated)return 3;
@@ -141,10 +161,11 @@ export function paint(c,g,title=false){
     glow.addColorStop(0,'#fff1a4');glow.addColorStop(1,'#66877500');c.fillStyle=glow;c.fillRect(0,0,W,H);
     const previous=g.intro>=1.25?1.25:.55;
     c.save();c.filter='brightness(.12)';
-    bossPose(c,360,170,130,g.intro<.55?.55-g.intro:g.intro<1.25?1.25-g.intro:2,
+    if(g.role===1)pose(c,1,3,360,170,130);else bossPose(c,360,170,130,g.intro<.55?.55-g.intro:g.intro<1.25?1.25-g.intro:2,
       g.intro>=previous?g.intro-previous:Infinity);c.restore();
     for(const delay of [.55,1.25]){const r=(g.intro-delay)*220;if(r>1&&r<500){c.strokeStyle='#ffdf83';c.beginPath();c.arc(360,128,r,0,2*Math.PI);c.stroke();}}
-    sprite(c,303,248,1.5,'white');sprite(c,400,255,1.7,'dog');c.restore();return;
+    if(g.role!==0)pose(c,0,0,g.role===2?303:360,282,88,false,0,1,true);
+    if(g.role!==1)pose(c,1,0,g.role===2?400:360,290,98,false,0,1,true);c.restore();return;
   }
   for(const e of g.enemies){
     c.save();if(e.flashUntil>g.time)c.filter="brightness(1.65)";
@@ -155,14 +176,18 @@ export function paint(c,g,title=false){
     sprite(c,e.x,e.y+Math.sin(g.time*5+e.x*.05)*1.4,e.elite?1.22:e.tough?.78:.51,'dust',false,e.x>g.x);c.restore();
 
   }
-  if(g.boss && !end && g.boss.beat<.65){c.save();c.setLineDash([6,5]);c.strokeStyle='#793d28';c.lineWidth=3;c.beginPath();c.arc(g.boss.x,g.boss.y,40+(1-g.boss.beat/.65)*10,(g.boss.gap||0)+gapHalfWidth,(g.boss.gap||0)+2*Math.PI-gapHalfWidth);c.stroke();c.restore();}
-  if(g.boss)bossPose(c,end?320:g.boss.x,end?268:g.boss.y+31,116,g.boss.beat,g.time-(g.boss.lastSlam??-Infinity),end);
+  if(g.role!==1 && g.boss && !end && g.boss.beat<.65){c.save();c.setLineDash([6,5]);c.strokeStyle='#793d28';c.lineWidth=3;c.beginPath();c.arc(g.boss.x,g.boss.y,40+(1-g.boss.beat/.65)*10,(g.boss.gap||0)+gapHalfWidth,(g.boss.gap||0)+2*Math.PI-gapHalfWidth);c.stroke();c.restore();}
+  if(g.boss && g.role===1){
+    const b=g.boss;
+    if(!end&&b.beat<.65)line(c,[[b.x,b.y],[b.ax,b.ay]],'#cf6841',4);
+    pose(c,1,end?0:b.burstUntil>g.time?3:b.beat<.65?2:1,end?320:b.x,end?268:b.y+31,118,!end&&g.x<b.x,0,1,!end,b.burstUntil>g.time?1:0);
+  }else if(g.boss)bossPose(c,end?320:g.boss.x,end?268:g.boss.y+31,116,g.boss.beat,g.time-(g.boss.lastSlam??-Infinity),end);
   for(const r of g.rings){c.beginPath();c.strokeStyle='#482a37';c.lineWidth=8;c.arc(r.x,r.y,r.r,r.gap+gapHalfWidth,r.gap+2*Math.PI-gapHalfWidth);c.stroke();c.beginPath();c.strokeStyle='#ffa576';c.lineWidth=5;c.arc(r.x,r.y,r.r,r.gap+gapHalfWidth,r.gap+2*Math.PI-gapHalfWidth);c.stroke();}
   const x=end?420:g.x,y=end?260:g.y;
   if(g.immune>0&&!end)c.globalAlpha=.65;
   const stomp=end && g.ending>3 && g.ending<4 ? Math.abs(Math.sin((g.ending-3)*Math.PI*2))*4 : 0;
   const dog=g.dog;
-  if(!end && dog.state!=='follow'){
+  if(!end && g.role===2 && dog.state!=='follow'){
     if(dog.state==='out'||dog.state==='wait'){
       const progress=Math.min(1,(g.time-dog.thrownAt)/.25);
       const bx=dog.fromX+(dog.tx-dog.fromX)*progress,by=dog.fromY+(dog.ty-dog.fromY)*progress;
@@ -172,21 +197,22 @@ export function paint(c,g,title=false){
     c.save();c.strokeStyle='#42685799';c.setLineDash([5,9]);c.beginPath();
     c.moveTo(dog.x,dog.y);c.lineTo(g.x,g.y);c.stroke();c.restore();
     const flight=dog.state==='out'||dog.state==='back';
-    pose(c,1,dog.state==='back'?3:flight?1+Math.floor(g.time*8)%2:0,dog.x,dog.y+20,80,dog.dir<0);
+    pose(c,1,dog.state==='back'?3:flight?1+Math.floor(g.time*8)%2:0,dog.x,dog.y+20,80,dog.dir<0,0,1,true);
     if(dog.state==='back')oval(c,dog.x+dog.dir*18,dog.y-2,4,4,'#f6ed61');
-  }else hero(c,g,1,end?x-17:dog.x,end?y+17-stomp:dog.y+22,end?62:80,end);
-  hero(c,g,0,x+(end?13:0),y+26,end?55:71,end);c.globalAlpha=1;
-  if(end && g.ending>2){
+  }else if(g.role!==1)hero(c,g,1,end?x-17:g.role===2?dog.x:x,end?y+17-stomp:g.role===2?dog.y+22:y+22,end?62:80,end);
+  if(end||g.role!==0)hero(c,g,0,x+(end?13:0),y+26,end?55:71,end);c.globalAlpha=1;
+  if(end && g.role!==1 && g.ending>2){
     const pts=[[x-26,y-24],[x-27,y-37],[x-18,y-32],[x-13,y-41],[x-7,y-32],[x,y-38],[x-2,y-24]];
     c.beginPath();pts.forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.closePath();c.fillStyle='#ffd968';c.fill();c.stroke();
   }
-  if(!end&&g.skills[0])for(let i=0;i<3;i++){const a=g.time*3+i*2.094;sprite(c,x+Math.cos(a)*49,y+Math.sin(a)*49,.34,'dust');}
+  if(!end&&g.role===2&&g.skills[0])for(let i=0;i<3;i++){const a=g.time*3+i*2.094;sprite(c,x+Math.cos(a)*49,y+Math.sin(a)*49,.34,'dust');}
   for(const s of g.shots){
     const a=s.angle||0;
     line(c,[[s.x-Math.cos(a)*18,s.y-Math.sin(a)*18],[s.x,s.y]],'#ffefa5',3);
-    oval(c,s.x,s.y,5,5,'#ebfb65');
+    oval(c,s.x,s.y,g.role===1?8:5,g.role===1?8:5,g.role===1?'#b79bff':'#ebfb65');
   }
   for(const f of g.fx){
+    if(f.kind==='pulse'){c.save();c.globalAlpha=f.t/.35;c.strokeStyle='#966ad2';c.lineWidth=5;c.beginPath();c.arc(f.x,f.y,f.radius*(1-f.t/.35),0,2*Math.PI);c.stroke();c.restore();}
     if(f.kind==='spark'||f.kind==='starburst'){
       const large=f.kind==='starburst',progress=1-f.t/(large?.29:.16);
       const r=(large?32:9)+progress*(large?20:10);
@@ -220,5 +246,5 @@ export function paint(c,g,title=false){
     c.strokeText(g.notice,x,y);c.fillStyle='#fff0a2';c.fillText(g.notice,x,y);c.restore();
   }
   if(g.phase==='boss'){c.fillStyle=ink;c.fillRect(210,18,300,10);c.fillStyle='#ff976d';c.fillRect(210,18,300*Math.max(0,g.boss.hp)/(g.boss.maxHp||220),10);
-    c.textAlign='center';c.fillStyle=cream;c.font='bold 16px system-ui';c.fillText('최종 보스 · 오구',360,51);}
+    c.textAlign='center';c.fillStyle=cream;c.font='bold 16px system-ui';c.fillText('최종 보스 · '+bossName(g),360,51);}
 }
