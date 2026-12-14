@@ -237,7 +237,8 @@ export function paint(c,g,title=false){
   if(tracked && wide && tracked.hp>0){
     const sx=(tracked.x-view.x)*view.scale,sy=(tracked.y-view.y)*view.scale;
     if(sx<15||sx>W-15||sy<15||sy>H-15){
-      c.save();c.translate(Math.max(18,Math.min(W-18,sx)),Math.max(18,Math.min(H-18,sy)));
+      const top=g.boss&&sx>190&&sx<530?70:18;
+      c.save();c.translate(Math.max(18,Math.min(W-18,sx)),Math.max(top,Math.min(H-18,sy)));
       c.rotate(Math.atan2(sy-H/2,sx-W/2));c.beginPath();c.moveTo(12,0);c.lineTo(-7,-8);c.lineTo(-7,8);c.closePath();
       c.fillStyle='#ffcf54';c.fill();c.strokeStyle=ink;c.lineWidth=2;c.stroke();c.restore();
     }
