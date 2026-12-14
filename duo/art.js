@@ -7,10 +7,10 @@ function line(c,points,color,width){
   c.beginPath();c.strokeStyle=color;c.lineWidth=width;
   points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.strokeStyle=ink;c.lineWidth=2;
 }
-function load(name,version='smile1'){
-  const image=new Image();image.src=new URL('./media/'+name+'.webp?v='+version,import.meta.url);return image;
+function load(name){
+  const image=new Image();image.src=new URL('./media/'+name+'.webp?v='+ (name==='motion'?'stride2':'smile1'),import.meta.url);return image;
 }
-const cast=load('cast'),meadow=load('meadow'),motion=load('motion', 'trot1');
+const cast=load('cast'),meadow=load('meadow'),motion=load('motion');
 export const artReady=Promise.all([cast.decode(),meadow.decode(),motion.decode()]);
 const cells={white:0,dog:1,ogu:2,shadow:2,dust:3,cat:4,poodle:5};
 function sprite(c,x,y,scale,type,lift=false,flip=false){
@@ -22,11 +22,11 @@ function sprite(c,x,y,scale,type,lift=false,flip=false){
   c.restore();
 }
 // Grip anchors are in sprite-cell pixels, measured at the forward paw in each pose.
-const grips=[[[.19,-.28],[.29,-.42],[.25,-.32],[.38,-.42]],[[.04,-.34],[.04,-.34],[.04,-.34],[.04,-.34]]];
+const grips=[[[.19,-.28],[.29,-.42],[.25,-.32],[.38,-.42]],[[.23,-.25],[.28,-.31],[.27,-.3],[.36,-.39]]];
 function heldWeapon(c,row,frame,size,swing,tier){
   const [x,y]=grips[row][frame];
   c.save();c.translate(x*size,y*size);c.scale(size/80,size/80);
-  c.rotate(row===1?-.75+swing*2.0:.26+swing*.3);c.lineJoin='round';c.lineCap='round';
+  c.rotate(row===1?.4+swing*1.05:.26+swing*.3);c.lineJoin='round';c.lineCap='round';
   c.scale(1+tier*.12,1+tier*.09);
   if(row===1){
     c.beginPath();c.moveTo(-3,-4);c.lineTo(-4,-27);c.lineTo(0,-36);c.lineTo(4,-27);c.lineTo(3,-4);c.closePath();
@@ -45,8 +45,9 @@ function pose(c,row,frame,x,y,size,flip=false,angle=0,stretch=1,armed=false,swin
   if(!motion.naturalWidth)return;
   c.save();c.translate(x,y);c.scale(flip?-1:1,1);c.rotate(angle);
   c.scale(stretch,1/stretch);
-  if(armed)heldWeapon(c,row,frame,size,swing,tier);
+  if(armed&&row===0)heldWeapon(c,row,frame,size,swing,tier);
   c.drawImage(motion,frame*256,row*256,256,256,-size/2,-size*.90,size,size);
+  if(armed&&row===1)heldWeapon(c,row,frame,size,swing,tier);
   c.restore();
 }
 function hero(c,g,row,x,y,size,end){
