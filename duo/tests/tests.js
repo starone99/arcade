@@ -1,4 +1,4 @@
-import {createGame,step,upgrade,takeRelic,commandDog,camera,arena,pacing,huntQuota,chooseTrail,rankFor,walls} from '../engine.js';
+import {createGame,step,upgrade,takeRelic,commandDog,camera,arena,pacing,huntQuota,trailReward,chooseTrail,rankFor,walls} from '../engine.js';
 import {paint,artReady,bossFrame} from '../art.js';
 const out=document.querySelector('#results'), failures=[];
 function check(condition){if(!condition)throw Error('예상과 다른 결과');}
@@ -25,6 +25,12 @@ test('수련 교체와 연계 진화',()=>{
 });
 for(let i=0;i<3;i++)test('지원기 '+(i+1),()=>{const g=game();g.skills[i]=1;g.hp=5;g.claw=g.ball=5;const e=enemy(g,40,5);step(g,dt);check(i===2?g.hp===6:e.hp===4);});
 test('접촉 무적과 패배 후 정지',()=>{const g=game();g.rescued=true;g.hp=2;g.claw=g.ball=100;enemy(g,1,100);step(g,dt);const hit=g.lastHit;check(hit.amount===1);run(g,49);check(g.hp===1&&g.lastHit===hit);run(g,50);check(g.phase==='lost');const t=g.time;run(g,30);check(g.time===t);});
+test('산책길에서 실제 받을 보상 미리 보기',()=>{
+  const g=game();check(trailReward(g,0)==='체력 가득');
+  g.hp=9;check(trailReward(g,0)==='체력 +1');
+  g.relics=[0,1,2,3,4,5,6];check(trailReward(g,2)==='기념품 모두 보유');
+  g.rank=1;check(trailReward(g,2)==='기념품 +1');
+});
 test('시간이 지나도 대장 세 마리 격파 전에는 오구가 등장하지 않는다',()=>{
   const g=game();g.time=3600;step(g,dt);check(g.phase==='wave'&&!g.boss);
   for(let i=0;i<3;i++){

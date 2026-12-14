@@ -43,9 +43,9 @@ export const relicEffect=(role,id)=>[
 export const roster=['리트리버 · 전사','몰티즈 · 마법사','몰티즈 & 리트리버'];
 export const bossName=g=>g.role===1?'리트리버':'오구';
 export const trails=[
-  {name:'꽃밭',perk:'체력 +3',tint:'#ffe5a5'},
-  {name:'돌개길',perk:'귀환 피해 +2',tint:'#b4e9ec'},
-  {name:'별무리',perk:'기념품 +1',tint:'#d5c2ff'}
+  {name:'꽃밭',hazard:'적 증원',tint:'#ffe5a5'},
+  {name:'돌개길',hazard:'빠른 적',tint:'#b4e9ec'},
+  {name:'별무리',hazard:'낙하별',tint:'#d5c2ff'}
 ];
 export const keepers=['꽃가루 대장','돌개 대장','별먼지 대장'];
 export const huntQuota=g=>[15,22,30][Math.min(g.seals,2)];
@@ -67,8 +67,16 @@ export const relics=[
   ['산책 운동화','이동 속도 +15%'],['태엽 공','공 발사 간격 −25%'],
   ['달빛 간식','대장 격파 시 체력 +3'],['긴 호루라기','귀환 공격 폭 +50%']
 ];
+function availableRelics(g){
+  return relics.map((_,i)=>i).filter(i=>!g.relics.includes(i) && i<7+g.rank);
+}
+export function trailReward(g,id){
+  if(id===0)return g.hp>=10?'체력 가득':'체력 +'+Math.min(3,10-g.hp);
+  if(id===1)return ['돌진','파동','귀환'][g.role]+' 피해 +2';
+  return availableRelics(g).length?'기념품 +1':'기념품 모두 보유';
+}
 export function draftRelics(g){
-  const pool=relics.map((_,i)=>i).filter(i=>!g.relics.includes(i) && i<7+g.rank);
+  const pool=availableRelics(g);
   g.offers=[];
   while(pool.length && g.offers.length<3){
     g.offers.push(pool.splice(Math.floor(g.random()*pool.length),1)[0]);

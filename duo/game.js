@@ -1,4 +1,4 @@
-import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=viewport3';
+import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=viewport3';
 import {paint,artReady} from './art.js?v=maltese2';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,audio;
@@ -133,7 +133,7 @@ function sync(){
   }
   if(state==='fork'){
     h.textContent='다음 산책길';p.textContent='발도장 '+g.seals+'/3';
-    trails.forEach((trail,i)=>button(trail.name+' · '+(i===1?['돌진 피해 +2','파동 피해 +2',trail.perk][g.role]:trail.perk),()=>{chooseTrail(g,i);sync();},['meadow','wind','stars'][i]));
+    trails.forEach((trail,i)=>button(trail.name+' · '+trailReward(g,i)+' · '+trail.hazard,()=>{chooseTrail(g,i);sync();},['meadow','wind','stars'][i]));
   }
   if(state==='treasure'){
     h.textContent='기념품 선택';
