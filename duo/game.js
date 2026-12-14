@@ -1,7 +1,7 @@
 import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=viewport3';
 import {paint,artReady} from './art.js?v=maltese2';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
-let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
+let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
 $('hint').textContent=touchUI?'드래그 이동 · 탭 보내기':'WASD 이동 · 클릭 보내기 · Space 호출';
 const keys=new Set();
@@ -78,10 +78,11 @@ function thump(volume,pitch=95){
   gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.001,now+.16);
   osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.17);
 }
-function clearInput(){keys.clear();drag=null;dash=false;$('stick').hidden=true;}
+function clearInput(){keys.clear();drag=null;$('stick').hidden=true;}
 function start(kit=openingKit,role=openingRole){
   g=createGame(Math.random,'normal',0,stamps,Math.min(unlockedRole,Number(role.value)));credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
-  $('hint').textContent=g.role===2?(touchUI?'드래그 이동 · 탭 보내기':'WASD 이동 · 클릭 보내기 · Space 호출'):(touchUI?'드래그 이동 · 탭 기술':'WASD 이동 · Space 기술');
+  const action=g.role===2?'보내기·회수':['돌진','파동'][g.role];
+  $('hint').textContent=(touchUI?'드래그 이동 · 자동 공격 · 탭 ':'방향키/WASD 이동 · 자동 공격 · Space ')+action;
   title=false;paused=false;carry=0;clearInput();
   try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}
   sync();
@@ -172,8 +173,8 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape' && ['intro','wave','boss'].includes(g.phase)){if(!e.repeat)$('pause').click();return;}
   if(paused||!['wave','boss'].includes(g.phase))return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  keys.add(e.code);if(e.code==='Space'&&!e.repeat)commandDog(g);
-  if(e.code.startsWith('Shift')&&!e.repeat)dash=true;
+  keys.add(e.code);
+  if((e.code==='Space'||(g.role===0 && e.code==='ShiftLeft' && !e.target.closest?.('button,select,a')))&&!e.repeat)commandDog(g);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 for(const surface of [canvas,$('pad')]){
@@ -219,7 +220,7 @@ function frame(now){
       const y=Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
       const perfect=g.perfect,rescued=g.rescued,impact=g.impactAt;
       const touch=drag&&Math.hypot(drag.dx,drag.dy)>5, before=g.ending;
-      step(g,1/60,{x:touch?drag.dx:x,y:touch?drag.dy:y,dash});dash=false;carry-=1/60;
+      step(g,1/60,{x:touch?drag.dx:x,y:touch?drag.dy:y});carry-=1/60;
       if(g.rescued!==rescued)thump(.12,250);
       else if(g.perfect!==perfect)thump(.095,420);
       else if(g.impactAt!==impact && g.time-(g.lastImpactSound??-1)>.14){thump(.038,140);g.lastImpactSound=g.time;}
