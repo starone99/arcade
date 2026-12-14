@@ -11,7 +11,18 @@ test('실루엣 연출 후 웨이브 시작',()=>{const g=createGame();run(g,179
 test('붉은 벽 충돌과 돌진 재사용 대기',()=>{const g=game();g.x=walls[0].x-13;g.y=walls[0].y+8;run(g,24,{x:1,dash:true});check(g.x<=walls[0].x-12&&g.dash>2&&g.rush<=0);});
 test('근접 공격 및 공의 연쇄 타격',()=>{const g=game(),a=enemy(g,10,4),b=enemy(g,100,2);run(g,50);check(a.hp<=0&&b.hp<=0&&g.kills===2);});
 test('경험치 선택 중 시간 정지 및 중복 선택 방지',()=>{const g=game();g.xp=6;enemy(g,10,2);step(g,dt);const t=g.time;run(g,90);check(g.phase==='choice'&&g.time===t);
-  upgrade(g,10);check(g.phase==='choice');upgrade(g,2);upgrade(g,2);check(g.phase==='wave'&&g.level===2&&g.skills[2]===1);});
+  upgrade(g,10);check(g.phase==='choice');const pick=g.hand[0];upgrade(g,pick);upgrade(g,pick);check(g.phase==='wave'&&g.level===2&&g.skills[pick]===1);});
+test('수련 교체와 연계 진화',()=>{
+  for(let role=0;role<3;role++){
+    const g=game();g.role=role;
+    function draft(){g.phase='wave';g.xp=100;step(g,dt);check(g.phase==='choice'&&new Set(g.hand).size===3);}
+    draft();const first=g.hand.slice();check(!first.includes(5));upgrade(g,first[0]);draft();
+    check(g.hand.filter(i=>first.includes(i)).length<=1);
+    g.skills[3]=g.skills[4]=1;draft();check(g.hand.includes(5));upgrade(g,5);
+    g.phase='wave';g.xp=0;const e=enemy(g,85,25);step(g,dt);
+    check(e.hp<25 && ['wave','bolt'].every(kind=>g.fx.some(f=>f.kind===kind)));
+  }
+});
 for(let i=0;i<3;i++)test('지원기 '+(i+1),()=>{const g=game();g.skills[i]=1;g.hp=5;g.claw=g.ball=5;const e=enemy(g,40,5);step(g,dt);check(i===2?g.hp===6:e.hp===4);});
 test('접촉 무적과 패배 후 정지',()=>{const g=game();g.rescued=true;g.hp=2;g.claw=g.ball=100;enemy(g,1,100);run(g,50);check(g.hp===1);run(g,50);check(g.phase==='lost');const t=g.time;run(g,30);check(g.time===t);});
 test('시간이 지나도 대장 세 마리 격파 전에는 오구가 등장하지 않는다',()=>{

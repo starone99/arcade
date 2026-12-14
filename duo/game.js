@@ -1,5 +1,5 @@
-import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=polish1';
-import {paint,artReady} from './art.js?v=polish1';
+import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=growth2';
+import {paint,artReady} from './art.js?v=growth2';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -108,7 +108,14 @@ function sync(){
   function button(label,action,symbol){const b=document.createElement('button');b.textContent=label;b.onclick=action;if(symbol!==undefined)b.dataset.symbol=symbol;buttons.append(b);}
   if(state==='choice'){
     h.textContent=['전사 수련','마법 수련','친구 선택'][g.role];
-    training[g.role].forEach(([name,detail],i)=>button(name+' +1 · '+detail,()=>{upgrade(g,i);sync();},g.role===2?'friend'+i:'item'+[3,2,5][i]));
+    g.hand.forEach(i=>{
+      const [name,detail]=training[g.role][i];
+      const rank=g.skills[i];
+      button(name+' · '+(rank?'Lv.'+(rank+1):i===5?'진화':'신규')+' · '+detail,()=>{upgrade(g,i);sync();},
+        g.role===2 && i<3?'friend'+i:'item'+[3,2,5,9,1,7][i]);
+    });
+    if(g.skills[3]+g.skills[4]>0 && !(g.skills[3] && g.skills[4]))
+      p.textContent=training[g.role][g.skills[3]?4:3][0]+' 습득 시 '+training[g.role][5][0]+' 개방';
   }
   if(state==='fork'){
     h.textContent='다음 산책길';p.textContent='발도장 '+g.seals+'/3';
