@@ -67,6 +67,7 @@ def check_expedition(browser):
         window.requestAnimationFrame=callback=>{window.tick=callback;return 1;};
     """)
     page.goto(URL)
+    previous_stamps = 0
     for role in range(3):
         picker = page.get_by_label("플레이 캐릭터")
         if role == 0:
@@ -79,11 +80,14 @@ def check_expedition(browser):
         result = page.evaluate(Path(__file__).with_name("run.js").read_text())
         assert result["forks"] == 2
         assert result["boss"] == ("리트리버" if role == 1 else "오구")
-        assert page.evaluate("localStorage.getItem('arcade.duo.stamps.v1')") == str(5*(role+1))
+        stamps = int(page.evaluate("localStorage.getItem('arcade.duo.stamps.v1')"))
+        assert previous_stamps + 5 <= stamps <= previous_stamps + 5 + result["losses"]*3
+        previous_stamps = stamps
+        print("Attempts:", result["losses"]+1)
         print(f"PASS role {role}, boss {result['boss']}, ending and reload in {result['seconds']:.0f}s")
         page.reload()
     page.locator("#album").click()
-    assert page.locator("#entries li").count() == 9
+    assert page.locator("#entries li").count() == (10 if previous_stamps >= 16 else 9)
     page.close()
 
 

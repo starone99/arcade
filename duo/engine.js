@@ -97,8 +97,10 @@ export function pacing(g){
   const density=(rest?.62:cycle>29?1.55:1)*(modes[g.mode]||1)*(1+.08*g.ascent);
   return {interval:1/((1.65+1.5*progress)*density), cap:Math.ceil((12+36*progress)*density)};
 }
-export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,role=0) {
-  return {role,blast:0,pulse:false,seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
+export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,role=0,firstRunLosses=null) {
+  const practicePressure=[.96,.875,.79,.705,.34,0];
+  const pressure=role===0 ? practicePressure[firstRunLosses]||0 : 0;
+  return {role,pressure,blast:0,pulse:false,seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
     dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],offers:[],level:1,xp:0,kills:0,hand:[],skills:[0,0,0,0,0,0],enemies:[],shots:[],fx:[],rings:[],
     rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:12,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
@@ -188,6 +190,9 @@ function spawn(g,keeper=false) {
     e.kind=g.trail;e.elite=true;e.hp=24+12*g.seals+4*g.ascent;
     e.maxHp=e.hp;e.speed=42;e.special=g.time+2;g.keeper=e;
   }
+  e.speed*=1+1.3*g.pressure;
+  e.hp=Math.ceil(e.hp*(1+4.2*g.pressure));
+  if(keeper)e.maxHp=e.hp;
   Object.assign(e,spawnPosition(e.x,e.y,10));
   g.enemies.push(e);
 }
@@ -202,7 +207,7 @@ function impact(g,target){
 function hit(g,damage=1) {
   if(g.immune>0 || g.rush>0) return;
   g.lastHit={at:g.time,amount:Math.min(g.hp,damage)};
-  g.hp=Math.max(0,g.hp-damage); g.immune=1.2+(g.role===0?.18*g.skills[2]:0); if(g.hp<=4)g.relief=7;
+  g.hp=Math.max(0,g.hp-damage); g.immune=1.2-.45*g.pressure+(g.role===0?.18*g.skills[2]:0); if(g.hp<=4)g.relief=7;
   if(g.hp===0 && !g.rescued){
     g.rescued=true;g.hp=1;g.immune=2.5;notice(g,'친구가 지켜줬어!  ♥ 1');
   }else if(g.hp===0)g.phase='lost';
@@ -233,7 +238,7 @@ export function step(g,dt,input={}) {
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
   else if(n) move(g,x/n*(g.relics.includes(6)?152:132)*dt,y/n*(g.relics.includes(6)?152:132)*dt,12);
   if(g.phase==='wave' && g.seals===3){
-    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];g.boss={...bossEntrance(g),hp:95+15*g.ascent,maxHp:95+15*g.ascent,beat:2,second:false};
+    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];const bossHp=Math.round((95+15*g.ascent)*(1+.75*g.pressure));g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false};
   }
   if(g.phase==='wave' && g.hunt>=huntQuota(g) && !g.keeper)spawn(g,true);
   if(g.phase==='wave' && g.spawn<=0){

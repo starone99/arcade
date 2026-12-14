@@ -1,5 +1,5 @@
-import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=playux1';
-import {paint,artReady} from './art.js?v=playux1';
+import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=rehearsal1';
+import {paint,artReady} from './art.js?v=rehearsal1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -40,6 +40,9 @@ function roleMenu(selected){
   roster.slice(0,unlockedRole+1).forEach((name,i)=>menu.add(new Option(name,String(i))));
   menu.value=String(selected);return menu;
 }
+const practiceKey='arcade.duo.retrieverPractice.v1';
+let losses=0;
+try{losses=Math.max(0,Math.min(5,parseInt(localStorage.getItem(practiceKey),10)||0));}catch{}
 const openingRole=roleMenu(0);
 if(unlockedRole)$('start').before(openingRole);
 const stampKey='arcade.duo.stamps.v1';
@@ -80,7 +83,7 @@ function thump(volume,pitch=95){
 }
 function clearInput(){keys.clear();drag=null;$('stick').hidden=true;}
 function start(kit=openingKit,role=openingRole){
-  g=createGame(Math.random,'normal',0,stamps,Math.min(unlockedRole,Number(role.value)));credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
+  g=createGame(Math.random,'normal',0,stamps,Math.min(unlockedRole,Number(role.value)),unlockedRole===0?losses:null);credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
   const action=g.role===2?'보내기·회수':['돌진','파동'][g.role];
   $('hint').textContent=(touchUI?'드래그 이동 · 자동 공격 · 탭 ':'방향키/WASD 이동 · 자동 공격 · Space ')+action;
   title=false;paused=false;carry=0;clearInput();
@@ -88,7 +91,7 @@ function start(kit=openingKit,role=openingRole){
   sync();
 }
 function sync(){
-  const state=title?'title':paused?'pause':g.phase==='ending'&&g.ending>=3?'reveal':g.phase;
+  const state=title?'title':paused?'pause':g.phase==='ending'&&g.ending>=4.9?'reveal':g.phase;
   $('pause').hidden=title||!['intro','wave','boss'].includes(g.phase);
   const dog=g.dog;
   const cooldown=g.role===2?dog.cool:g.role===1?g.blast:g.dash;
@@ -141,7 +144,11 @@ function sync(){
     for(const id of g.offers)button(relics[id][0]+' · '+relicEffect(g.role,id),()=>{takeRelic(g,id);remember(id);sync();},relicIcons[id]);
   }
   if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();},'play');}
-  if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치 · 아슬아슬 회피 '+g.perfect+'회';}
+  if(state==='lost' && unlockedRole===0 && !g.lossCounted){
+    g.lossCounted=true;losses=Math.min(5,losses+1);
+    try{localStorage.setItem(practiceKey,String(losses));}catch{}
+  }
+  if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치 · 아슬아슬 회피 '+g.perfect+'회';if(unlockedRole===0)p.append(document.createElement('br'),'연습 도장 '+losses+'/5 · 다음 도전에 적용');}
   if(state==='reveal'){
     panel.style.background='linear-gradient(transparent 45%,#102526ee)';panel.classList.add('ending');panel.style.color='white';panel.style.paddingBottom='3%';
     h.textContent=g.role===1?'리트리버　“다음엔 같이 놀자!”':'오구　“나 이제 일어나도 돼?”';

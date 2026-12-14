@@ -1,4 +1,4 @@
-import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=playux1';
+import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=rehearsal1';
 const ink='#172d30', cream='#fff3d7';
 function oval(c,x,y,a,b,color,stroke=true){
   c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fillStyle=color;c.fill();if(stroke)c.stroke();
@@ -8,7 +8,7 @@ function line(c,points,color,width){
   points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.strokeStyle=ink;c.lineWidth=2;
 }
 function load(name){
-  const image=new Image();image.src=new URL('./media/'+name+'.webp?v='+ (name==='motion'?'maltese2':'smile1'),import.meta.url);return image;
+  const image=new Image();image.src=new URL('./media/'+name+'.webp?v='+ (name==='motion'?'rehearsal1':'smile1'),import.meta.url);return image;
 }
 const cast=load('cast'),meadow=load('meadow'),motion=load('motion');
 export const artReady=Promise.all([cast.decode(),meadow.decode(),motion.decode()]);
@@ -22,7 +22,7 @@ function sprite(c,x,y,scale,type,lift=false,flip=false){
   c.restore();
 }
 // Grip anchors are in sprite-cell pixels, measured at the forward paw in each pose.
-const grips=[[[.23,-.26],[.23,-.26],[.24,-.36],[.39,-.42]],[[.23,-.25],[.28,-.31],[.27,-.3],[.36,-.39]]];
+const grips=[[[.22,-.28],[.23,-.38],[.23,-.39],[.33,-.44]],[[.23,-.25],[.28,-.31],[.27,-.3],[.36,-.39]]];
 function heldWeapon(c,row,frame,size,swing,tier){
   const [x,y]=grips[row][frame];
   c.save();c.translate(x*size,y*size);c.scale(size/80,size/80);
@@ -46,7 +46,8 @@ function pose(c,row,frame,x,y,size,flip=false,angle=0,stretch=1,armed=false,swin
   c.save();c.translate(x,y);c.scale(flip?-1:1,1);c.rotate(angle);
   c.scale(stretch,1/stretch);
   if(armed&&row===0)heldWeapon(c,row,frame,size,swing,tier);
-  c.drawImage(motion,frame*256,row*256,256,256,-size/2,-size*.90,size,size);
+  const cellHeight=row===0?231:256;
+  c.drawImage(motion,frame*256,row*256,256,cellHeight,-size/2,-size*.90,size,size*cellHeight/256);
   if(armed&&row===1)heldWeapon(c,row,frame,size,swing,tier);
   c.restore();
 }
@@ -63,8 +64,8 @@ function hero(c,g,row,x,y,size,end){
     frame=3;stretch=1.14;
     for(let i=2;i>=1;i--){c.save();c.globalAlpha*=.12*i;
       pose(c,row,frame,x-g.dx*i*10,y-g.dy*i*10,size,flip,0,stretch);c.restore();}
-  }else if(attack){frame=3;x+=(flip?-1:1)*leap*7;tilt=-leap*.07;}
-  else if(!end && g.moving){frame=1+stride;hop=stride?0:3;}
+  }else if(attack){frame=3;x+=(flip?-1:1)*leap*(row===0?1:7);tilt=-leap*.07;}
+  else if(!end && g.moving){frame=row===0?[1,0,2,0][Math.floor(clock*10)%4]:1+stride;hop=row===0?0:stride?0:3;}
   else {stretch=1+Math.sin(clock*3)*.018;}
   pose(c,row,frame,x,y-hop,size,flip,tilt,stretch,!end,leap,Math.min(3,Math.floor(g.level/2)));
 }
@@ -120,10 +121,42 @@ function field(c,wide){
   for(const w of walls){c.fillStyle='#234d4e';c.fillRect(w.x+3,w.y+6,w.w,w.h);c.fillStyle='#b96052';c.fillRect(w.x,w.y,w.w,w.h);
     line(c,[[w.x+6,w.y+4],[w.x+w.w-6,w.y+4]],'#de9070',3);}
 }
+function playroom(c,g){
+  const t=g.ending, progress=(start,duration)=>Math.min(1,Math.max(0,(t-start)/duration));
+  const gentle=reducedMotion.matches, open=progress(.7,1.5), rise=progress(2,1), pass=progress(3.1,1.5);
+  const approach=progress(2.7,1.25), dogX=490-approach*68;
+  c.fillStyle='#efd6a9';c.fillRect(0,0,W,H);
+  for(let y=10;y<H;y+=55)line(c,[[0,y],[W,y]],'#ddb98a',2);
+  oval(c,360,305,240,68,'#b2c9a1');
+  // The backdrop tips down like a cardboard flat, revealing the edges and its stand.
+  const flatHeight=gentle?180:290-open*110;
+  c.save();c.translate(360,282);c.rotate(gentle?0:-.07*open);
+  c.fillStyle='#9b764e';c.fillRect(-174,-flatHeight+8,354,flatHeight);
+  if(meadow.naturalWidth)c.drawImage(meadow,-174,-flatHeight,348,flatHeight);
+  line(c,[[-174,0],[174,0]],'#a77c4e',5);c.restore();
+  const oguX=248, base=305;
+  pose(c,2,rise<.4?3:rise<.85?2:0,oguX,base-(gentle?0:Math.sin(rise*Math.PI)*7),108);
+  const walking=approach>0 && approach<1;
+  pose(c,1,walking?1+Math.floor(t*7)%2:pass>.9?3:0,dogX,base,92,true);
+  pose(c,0,pass>0 && pass<1?3:0,350,base+16,80);
+  // A visibly folded paper crown changes hands as the next boss takes a turn.
+  const cx=g.role===1?dogX+(335-dogX)*pass:oguX+(dogX-oguX)*pass;
+  const cy=base-75+(g.role===1?100*pass:0)-(gentle?0:Math.sin(Math.PI*pass)*46);
+  c.save();c.translate(cx,cy);c.rotate(-.13+.26*pass);c.beginPath();
+  for(const [i,[x,y]] of [[-18,4],[-21,-12],[-9,-6],[0,-17],[8,-6],[20,-13],[17,4]].entries())
+    i?c.lineTo(x,y):c.moveTo(x,y);
+  c.closePath();c.fillStyle='#ffda70';c.fill();c.strokeStyle=ink;c.lineWidth=2;c.stroke();c.restore();
+  // Toy tea set on the play mat.
+  for(const x of [306,365]){
+    oval(c,x,343,15,4,'#ffeec8');oval(c,x+9,335,5,4,'#f0ae9c');
+    c.fillStyle='#f0ae9c';c.fillRect(x-8,330,16,11);oval(c,x,330,8,3,'#936849');
+  }
+}
 export function paint(c,g,title=false){
   const width=g.viewWidth||W,height=g.viewHeight||H;
   c.save();c.clearRect(0,0,width,height);c.lineWidth=2;c.strokeStyle=ink;
-  const end=g.phase==='ending',zoom=end?1-Math.min(1,g.ending/3)*.43:1;
+  if(g.phase==='ending' && g.ending>=1){playroom(c,g);c.restore();return;}
+  const end=g.phase==='ending',zoom=end?1-Math.min(1,g.ending)*.18:1;
   if(end){c.fillStyle='#cfaa83';c.fillRect(0,0,W,H);for(let y=18;y<H;y+=45)line(c,[[0,y],[W,y]],'#b78e68',2);}
   const wide=!title && !end && g.phase!=='intro',view=camera(g);
   if(wide){c.scale(view.scale,view.scale);c.translate(-view.x,-view.y);}

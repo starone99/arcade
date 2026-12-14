@@ -1,8 +1,8 @@
 // Exercise the normal UI with a deterministic, accelerated animation clock.
 () => {
-  let now=10,upgrade=0,forks=0,boss='';
+  let now=10,upgrade=0,forks=0,boss='',losses=0;
   const directions=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'];
-  for(let frame=0;frame<60*240;frame++){
+  for(let frame=0;frame<60*900;frame++){
     if(frame%60===0){
       for(const code of directions)window.dispatchEvent(new KeyboardEvent('keyup',{code}));
       const code=directions[Math.floor(frame/60)%4];
@@ -23,8 +23,12 @@
     if(['전사 수련','마법 수련','친구 선택'].includes(title))buttons[upgrade++%3].click();
     if(title==='기념품 선택')buttons[0].click();
     if(title==='다음 산책길')buttons[++forks%3].click();
-    if(title==='다시 한 번, 멍!')throw Error('Expedition ended before Ogu');
-    if(title?.startsWith('오구　')||title?.startsWith('리트리버　'))return {forks,boss,seconds:frame/60};
+    if(title==='다시 한 번, 멍!'){
+      if(++losses>6)throw Error('Expedition did not clear after practice');
+      if(Number(localStorage.getItem('arcade.duo.retrieverPractice.v1'))!==Math.min(losses,5))throw Error('Practice not saved');
+      forks=0;boss='';buttons[buttons.length-1].click();
+    }
+    if(title?.startsWith('오구　')||title?.startsWith('리트리버　'))return {forks,boss,losses,seconds:frame/60};
   }
   throw Error('Expedition exceeded four simulated minutes');
 }

@@ -7,6 +7,11 @@ const dt=1/60;
 function game(){const g=createGame(()=>.5,'normal',0,0,2);g.phase='wave';g.spawn=100;return g;}
 function run(g,n,input){for(let i=0;i<n;i++)step(g,dt,input);}
 function enemy(g,offset,hp){const e={x:g.x+offset,y:g.y,hp,speed:1};g.enemies.push(e);return e;}
+test('첫 리트리버 도전만 연습 횟수에 따라 완화',()=>{
+  const pressure=(role,losses)=>createGame(()=>.5,'normal',0,0,role,losses).pressure;
+  check(pressure(0,0)>pressure(0,3) && pressure(0,3)>pressure(0,4));
+  check(pressure(0,5)===0 && pressure(0,null)===0 && pressure(1,0)===0 && pressure(2,0)===0);
+});
 test('실루엣 연출 후 웨이브 시작',()=>{const g=createGame();run(g,179);check(g.phase==='intro');run(g,3);check(g.phase==='wave');});
 test('붉은 벽 충돌과 돌진 재사용 대기',()=>{const g=game();g.x=walls[0].x-13;g.y=walls[0].y+8;run(g,24,{x:1,dash:true});check(g.x<=walls[0].x-12&&g.dash>2&&g.rush<=0);});
 test('근접 공격 및 공의 연쇄 타격',()=>{const g=game(),a=enemy(g,10,4),b=enemy(g,100,2);run(g,50);check(a.hp<=0&&b.hp<=0&&g.kills===2);});
