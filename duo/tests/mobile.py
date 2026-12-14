@@ -1,0 +1,48 @@
+"""Run with Playwright, CHROME_PATH, and a local DUO_URL."""
+import os
+from playwright.sync_api import sync_playwright
+
+URL = os.environ.get("DUO_URL", "http://127.0.0.1:8741/duo/")
+
+
+def check_controls(browser, width, height):
+    page = browser.new_page(viewport={"width": width, "height": height},
+                            has_touch=True, is_mobile=True, device_scale_factor=2)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(URL)
+    page.locator("#start").tap()
+    page.wait_for_function("!document.querySelector('#dash').disabled")
+    session = page.context.new_cdp_session(page)
+
+    def touch(kind, points):
+        session.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+    pad = page.locator("#pad").bounding_box()
+    finger = {"x": pad["x"] + 25, "y": pad["y"] + 25, "id": 1}
+    touch("touchStart", [finger])
+    finger["x"] += 20
+    touch("touchMove", [finger])
+    assert page.locator("#stick").is_visible()
+    dash = page.locator("#dash").bounding_box()
+    touch("touchStart", [finger, {"x": dash["x"] + 24, "y": dash["y"] + 24, "id": 2}])
+    page.wait_for_function("document.querySelector('#dash').disabled")
+    touch("touchEnd", [])
+    page.locator("#pause").tap()
+    page.get_by_text("계속하기").tap()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not errors, errors
+    page.close()
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=os.environ.get("CHROME_PATH"))
+    page = browser.new_page()
+    page.goto(URL + "tests/")
+    page.wait_for_selector("body[data-result]")
+    print(page.locator("#results").inner_text())
+    assert page.locator("body").get_attribute("data-result") == "passed"
+    for width, height in [(390, 844), (844, 390)]:
+        check_controls(browser, width, height)
+        print(f"PASS {width} × {height} simultaneous touch controls")
+    browser.close()

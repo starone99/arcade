@@ -1,5 +1,5 @@
-import {createGame,step,upgrade,BOSS_TIME,walls} from '../engine.js';
-import {paint} from '../art.js';
+import {createGame,step,upgrade,pacing,BOSS_TIME,walls} from '../engine.js';
+import {paint,artReady} from '../art.js';
 const out=document.querySelector('#results'), failures=[];
 function check(condition){if(!condition)throw Error('예상과 다른 결과');}
 function test(name,fn){try{fn();out.textContent+='PASS '+name+'\n';}catch(e){failures.push(name);out.textContent+='FAIL '+name+' '+e+'\n';}}
@@ -16,6 +16,10 @@ for(let i=0;i<3;i++)test('지원기 '+(i+1),()=>{const g=game();g.skills[i]=1;g.
 test('접촉 무적과 패배 후 정지',()=>{const g=game();g.hp=2;g.claw=g.ball=100;enemy(g,1,100);run(g,50);check(g.hp===1);run(g,50);check(g.phase==='lost');const t=g.time;run(g,30);check(g.time===t);});
 test('10분 보스 등장, 두 번의 충격파, 승리 후 엔딩',()=>{const g=game();g.time=BOSS_TIME-2*dt;enemy(g,200,3);step(g,dt);check(g.phase==='wave');run(g,2);check(g.phase==='boss'&&!g.enemies.length);
   run(g,170);check(g.rings.length===2);g.boss.hp=1;g.x=g.boss.x;g.y=g.boss.y;g.claw=0;step(g,dt);run(g,200);check(g.phase==='ending'&&g.ending>3);});
+await artReady;
+test('부담이 큰 구간 뒤에는 출현 간격 증가',()=>{const g=game();g.time=34;const peak=pacing(g);g.time=45;check(pacing(g).interval>peak.interval);});
+test('난이도 선택 및 저체력 피격 후 회복 시간',()=>{const g=game();g.time=35;g.mode='hard';const hard=pacing(g);g.mode='gentle';check(pacing(g).cap<hard.cap);
+  g.hp=4;enemy(g,1,30);step(g,dt);check(g.relief>6);});
 test('모든 화면 캔버스 렌더링',()=>{const ctx=document.createElement('canvas').getContext('2d'),g=game();paint(ctx,g,true);for(const phase of ['wave','intro','boss','ending']){g.phase=phase;g.boss={x:80,y:50,hp:95,beat:1};g.ending=4;paint(ctx,g);}});
 const frame=document.createElement('iframe');
 frame.title='실제 게임 화면';

@@ -3,8 +3,17 @@ export const W = 720, H = 500, BOSS_TIME = 600;
 export const walls = [{x:120,y:145,w:105,h:24},{x:495,y:330,w:105,h:24}];
 export const skills = ['먼지씨 궤도', '치즈냥 돌격', '푸들이의 응원'];
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
-export function createGame(random = Math.random) {
-  return {random,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
+const modes={gentle:.60,normal:1.03,hard:1.22};
+export const levelCost=level=>7+Math.round(1.6*(level-1)**1.7);
+export function pacing(g){
+  const progress=Math.min(1,g.time/BOSS_TIME);
+  const cycle=g.time%55;
+  const rest=g.time<14 || cycle>43 || g.relief>0;
+  const density=(rest?.62:cycle>29?1.55:1)*(modes[g.mode]||1);
+  return {interval:1/((1.1+2.5*progress)*density), cap:Math.ceil((12+36*progress)*density)};
+}
+export function createGame(random = Math.random,mode='normal') {
+  return {random,mode,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
     level:1,xp:0,kills:0,skills:[0,0,0],enemies:[],shots:[],fx:[],rings:[],
     spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
@@ -20,12 +29,14 @@ export function upgrade(g,i) {
 }
 function spawn(g) {
   const side=Math.floor(g.random()*4), t=g.random(), tough=g.random()<g.time/1200;
-  g.enemies.push({x:side<2?side*(W-20)+10:t*W,y:side>=2?(side-2)*(H-20)+10:t*H,
-    hp:tough?5:2,speed:tough?24:32+g.random()*13,tough});
+  const e={x:side<2?side*(W-20)+10:t*W,y:side>=2?(side-2)*(H-20)+10:t*H,
+    hp:(tough?6:2)+Math.floor(g.time/135)*(tough?3:1),speed:(tough?34:38+g.random()*18)*(1+.45*g.time/BOSS_TIME),tough};
+  if(distance(e,g)<95){e.x=W-e.x;e.y=H-e.y;}
+  g.enemies.push(e);
 }
 function hit(g) {
   if(g.immune>0 || g.rush>0) return;
-  g.hp--; g.immune=1.2;
+  g.hp--; g.immune=1.2; if(g.hp<=4)g.relief=7;
   if(g.hp<=0) g.phase='lost';
 }
 export function step(g,dt,input={}) {
@@ -33,18 +44,20 @@ export function step(g,dt,input={}) {
   if(g.phase==='ending') {g.ending+=dt;return;}
   if(!['wave','boss'].includes(g.phase)) return;
   g.time+=dt;
-  for(const k of ['dash','rush','immune','spawn','claw','ball','support']) g[k]-=dt;
+  for(const k of ['dash','rush','relief','immune','spawn','claw','ball','support']) g[k]-=dt;
   let x=input.x||0,y=input.y||0,n=Math.hypot(x,y);
+  g.moving=Boolean(n || g.rush>0);
   if(n && g.rush<=0){g.dx=x/n;g.dy=y/n;}
   if(input.dash && g.dash<=0){g.rush=.22;g.dash=3;}
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
   else if(n) move(g,x/n*132*dt,y/n*132*dt,12);
   if(g.phase==='wave' && g.time>=BOSS_TIME){
-    g.phase='boss';g.enemies=[];g.shots=[];g.boss={x:360,y:65,hp:95,beat:2,second:false};
+    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.enemies=[];g.shots=[];g.boss={x:360,y:65,hp:220,maxHp:220,beat:2,second:false};
   }
   if(g.phase==='wave' && g.spawn<=0){
-    if(g.enemies.length<100) spawn(g);
-    g.spawn=Math.max(.21,.85-g.time*.001);
+    const wave=pacing(g);
+    if(g.enemies.length<wave.cap)spawn(g);
+    g.spawn=wave.interval;
   }
   const targets=g.boss?[g.boss]:g.enemies;
   for(const e of targets){
@@ -72,15 +85,15 @@ export function step(g,dt,input={}) {
   g.shots=g.shots.filter(s=>!s.done);
   if(g.support<=0){
     g.support=.65;
-    for(const e of targets) if(g.skills[0] && distance(e,g)<70)e.hp-=g.skills[0];
+    for(const e of targets) if(g.skills[0] && distance(e,g)<70)e.hp-=Math.sqrt(g.skills[0]);
     if(nearest && g.skills[1]) {
       const a=Math.atan2(nearest.y-g.y,nearest.x-g.x),cx=Math.cos(a),cy=Math.sin(a);
       g.fx.push({kind:'cat',x:g.x,y:g.y,a,t:.35});
       for(const e of targets){const dx=e.x-g.x,dy=e.y-g.y;
-        if(dx*cx+dy*cy>=0 && Math.abs(dx*cy-dy*cx)<18)e.hp-=g.skills[1];}
+        if(dx*cx+dy*cy>=0 && Math.abs(dx*cy-dy*cx)<18)e.hp-=Math.sqrt(g.skills[1]);}
     }
-    if(g.skills[2] && Math.floor(g.time/8)!==g.healBeat){
-      g.healBeat=Math.floor(g.time/8);g.hp=Math.min(10,g.hp+g.skills[2]);
+    if(g.skills[2] && g.time>=(g.nextHeal||0)){
+      g.nextHeal=g.time+14/Math.sqrt(g.skills[2]);g.hp=Math.min(10,g.hp+Math.min(2,g.skills[2]));
       g.fx.push({kind:'heal',x:g.x,y:g.y,t:.55});
     }
   }
@@ -94,7 +107,7 @@ export function step(g,dt,input={}) {
   } else {
     const alive=g.enemies.filter(e=>e.hp>0), dead=g.enemies.length-alive.length;
     g.kills+=dead;g.xp+=dead;g.enemies=alive;
-    const cost=4+g.level*3;
+    const cost=levelCost(g.level);
     if(g.xp>=cost){g.xp-=cost;g.phase='choice';}
   }
 }

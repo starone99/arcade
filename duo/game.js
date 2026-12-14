@@ -1,8 +1,10 @@
-import {createGame,step,upgrade,skills} from './engine.js';
+import {createGame,step,upgrade,skills,levelCost} from './engine.js';
 import {paint} from './art.js';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
-const keys=new Set(), descriptions=['주위를 맴돌며 근접 피해','일직선으로 뛰어들어 관통','8초마다 체력 회복'];
+const touchUI=matchMedia('(pointer:coarse)').matches;
+$('hint').textContent=touchUI?'여기를 드래그해 이동':'WASD · 방향키 이동';
+const keys=new Set(), descriptions=['주위를 맴돌며 근접 피해','일직선으로 뛰어들어 관통','강화할수록 자주 회복'];
 function thump(volume){
   if(!audio)return;
   const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
@@ -10,9 +12,9 @@ function thump(volume){
   gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.001,now+.16);
   osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.17);
 }
-function clearInput(){keys.clear();drag=null;dash=false;}
+function clearInput(){keys.clear();drag=null;dash=false;$('stick').hidden=true;}
 function start(){
-  g=createGame();title=false;paused=false;carry=0;clearInput();
+  g=createGame(Math.random,$('mode')?.value||g.mode);title=false;paused=false;carry=0;clearInput();
   try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}
   sync();
 }
@@ -20,9 +22,10 @@ function sync(){
   const state=title?'title':paused?'pause':g.phase==='ending'&&g.ending>=3?'reveal':g.phase;
   $('pause').hidden=title||!['intro','wave','boss'].includes(g.phase);
   $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||g.dash>0;
-  $('dash').textContent=g.dash>0?'돌진 · '+g.dash.toFixed(1)+'초':'합동 돌진 · Space';
+  $('dash').textContent=g.dash>0?'돌진 · '+g.dash.toFixed(1)+'초':(touchUI?'합동 돌진':'합동 돌진 · Space');
   const t=Math.min(600,Math.floor(g.time));
   $('hud').textContent=title?'멍멍 생존단':Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'　♥ '+g.hp+'　Lv.'+g.level;
+  $('meters').hidden=title;$('health').value=g.hp;$('xp').max=levelCost(g.level);$('xp').value=g.xp;
   if(state===screen)return;
   screen=state;clearInput();const panel=$('panel');
   panel.className='panel';panel.hidden=!['choice','lost','pause','reveal'].includes(state);
@@ -34,7 +37,7 @@ function sync(){
   if(state==='pause'){h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();});}
   if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치';button('다시 도전',start);}
   if(state==='reveal'){
-    panel.style.background='linear-gradient(transparent 45%,#102526ee)';panel.style.justifyContent='flex-end';panel.style.paddingBottom='3%';
+    panel.style.background='linear-gradient(transparent 45%,#102526ee)';panel.style.alignContent='end';panel.style.color='white';panel.style.paddingBottom='3%';
     h.textContent='“나 이제 일어나도 돼?”';p.textContent='“잠깐. 리트리버도 보스 하고 싶대.”';button('다시 놀기',start);
   }else panel.removeAttribute('style');
   buttons.firstChild?.focus({preventScroll:true});
@@ -51,9 +54,22 @@ window.addEventListener('keydown',e=>{
   keys.add(e.code);if(e.code==='Space'&&!e.repeat)dash=true;
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-canvas.onpointerdown=e=>{if(drag)return;canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};};
-canvas.onpointermove=e=>{if(drag?.id===e.pointerId){drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;}};
-canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null;};
+for(const surface of [canvas,$('pad')]){
+  surface.onpointerdown=e=>{
+    if(drag || paused || !['wave','boss'].includes(g.phase))return;
+    surface.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};
+    const stick=$('stick');stick.hidden=false;stick.style.left=e.clientX+'px';stick.style.top=e.clientY+'px';
+    stick.style.setProperty('--dx','0px');stick.style.setProperty('--dy','0px');
+  };
+  surface.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;
+    const scale=Math.max(1,Math.hypot(drag.dx,drag.dy)/13);
+    $('stick').style.setProperty('--dx',drag.dx/scale+'px');$('stick').style.setProperty('--dy',drag.dy/scale+'px');
+  };
+  surface.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;$('stick').hidden=true;}};
+}
 function suspend(){clearInput();if(!title&&['intro','wave','boss'].includes(g.phase)){paused=true;sync();}}
 window.addEventListener('blur',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
 function frame(now){
@@ -68,6 +84,6 @@ function frame(now){
       if([3.3,3.9].some(t=>before<t&&g.ending>=t))thump(.13);
     }
   }
-  paint(ctx,g,title);sync();requestAnimationFrame(frame);
+  if(!title)paint(ctx,g);sync();requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
