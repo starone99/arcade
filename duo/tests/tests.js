@@ -1,4 +1,4 @@
-import {createGame,step,upgrade,takeRelic,commandDog,camera,arena,pacing,BOSS_TIME,walls} from '../engine.js';
+import {createGame,step,upgrade,takeRelic,commandDog,camera,arena,pacing,huntQuota,chooseTrail,rankFor,walls} from '../engine.js';
 import {paint,artReady,bossFrame} from '../art.js';
 const out=document.querySelector('#results'), failures=[];
 function check(condition){if(!condition)throw Error('예상과 다른 결과');}
@@ -14,7 +14,14 @@ test('경험치 선택 중 시간 정지 및 중복 선택 방지',()=>{const g=
   upgrade(g,10);check(g.phase==='choice');upgrade(g,2);upgrade(g,2);check(g.phase==='wave'&&g.level===2&&g.skills[2]===1);});
 for(let i=0;i<3;i++)test('지원기 '+(i+1),()=>{const g=game();g.skills[i]=1;g.hp=5;g.claw=g.ball=5;const e=enemy(g,40,5);step(g,dt);check(i===2?g.hp===6:e.hp===4);});
 test('접촉 무적과 패배 후 정지',()=>{const g=game();g.rescued=true;g.hp=2;g.claw=g.ball=100;enemy(g,1,100);run(g,50);check(g.hp===1);run(g,50);check(g.phase==='lost');const t=g.time;run(g,30);check(g.time===t);});
-test('10분 보스 등장, 두 번의 충격파, 승리 후 엔딩',()=>{const g=game();g.time=BOSS_TIME-2*dt;enemy(g,200,3);step(g,dt);check(g.phase==='wave');run(g,2);check(g.phase==='boss'&&!g.enemies.length);
+test('시간이 지나도 대장 세 마리 격파 전에는 오구가 등장하지 않는다',()=>{
+  const g=game();g.time=3600;step(g,dt);check(g.phase==='wave'&&!g.boss);
+  for(let i=0;i<3;i++){
+    g.hunt=huntQuota(g);step(g,dt);check(g.keeper.elite);
+    g.keeper.hp=0;step(g,dt);check(g.seals===i+1);
+    if(i<2){check(g.phase==='fork');chooseTrail(g,1);}
+  }
+  step(g,dt);check(g.phase==='boss'&&!g.enemies.length);
   run(g,170);check(g.rings.length===2);g.boss.hp=1;g.x=g.boss.x;g.y=g.boss.y;g.claw=0;step(g,dt);run(g,200);check(g.phase==='ending'&&g.ending>3);});
 test('오구의 예고·착지·회복·패배 프레임',()=>{
   check(bossFrame(.4,1,false)===1 && bossFrame(.6,.05,false)===2);
@@ -42,7 +49,7 @@ test('별 낙하 예고 후 이동하면 피해를 피한다',()=>{
 });
 test('밤길 승급은 적 밀도와 보스 체력을 높인다',()=>{
   const g=game(),base=pacing(g);g.ascent=2;check(pacing(g).interval<base.interval);
-  g.time=BOSS_TIME;step(g,dt);check(g.boss.maxHp===270);
+  g.seals=3;step(g,dt);check(g.boss.maxHp===125);
 });
 test('돌진 없이 충격파 틈으로 통과, 바깥쪽은 피해',()=>{
   for(const gap of [0,Math.PI]){
@@ -59,6 +66,13 @@ test('공 위치에서 대기한 리트리버가 이동한 몰티즈에게 귀�
 test('이전 경계를 지나 이동하고 카메라가 세계 경계에서 멈춘다',()=>{
   const g=game();run(g,300,{x:1});check(g.x>990&&camera(g).x>0);
   run(g,600,{x:1});check(g.x===arena.right-12&&Math.abs(camera(g).x+720/camera(g).scale-arena.right)<.001);
+});
+test('수첩 도장 해금, 세 갈림길 보상과 중복 선택 방지',()=>{
+  check([0,3,8,16].map(rankFor).join()==='0,1,2,3');
+  for(let i=0;i<3;i++){const g=game();g.phase='fork';g.hp=4;chooseTrail(g,i);chooseTrail(g,i);
+    check(g.trail===i && g.hp===(i===0?7:4) && g.recallBonus===(i===1?2:0));
+    if(i===2)check(g.phase==='treasure'&&g.offers.length===3);
+  }
 });
 await artReady;
 test('부담이 큰 구간 뒤에는 출현 간격 증가',()=>{const g=game();g.time=34;const peak=pacing(g);g.time=45;check(pacing(g).interval>peak.interval);});

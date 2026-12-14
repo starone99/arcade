@@ -1,5 +1,5 @@
-import {createGame,step,upgrade,skills,levelCost,relics,takeRelic,commandDog,camera,W,H} from './engine.js?v=fetch1';
-import {paint,artReady} from './art.js?v=smile1';
+import {createGame,step,upgrade,skills,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,keepers,huntQuota,chooseTrail,rankFor} from './engine.js?v=trail1';
+import {paint,artReady} from './art.js?v=trail1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -19,6 +19,28 @@ function remember(id){
 const ascentKey='arcade.duo.ascent.v1';
 let unlockedAscent=0;
 try{unlockedAscent=Math.min(5,Math.max(0,parseInt(localStorage.getItem(ascentKey),10)||0));}catch{}
+const stampKey='arcade.duo.stamps.v1';
+function readStamps(){
+  try{return Math.max(0,parseInt(localStorage.getItem(stampKey),10)||0);}catch{return 0;}
+}
+let stamps=readStamps(),credited=0;
+function album(){
+  const rank=rankFor(stamps),next=[3,8,16][rank];
+  return '산책 수첩 · '+(next?stamps+'/'+next+' 도장':'완성 ★')+(next?' · 다음 '+relics[7+rank][0]:'');
+}
+$('album').textContent=album();
+$('album').onclick=()=>{
+  $('bookProgress').textContent=album()+' · 발견 '+collection.length+'/'+relics.length;
+  $('entries').replaceChildren(...relics.map(([name,description],i)=>{
+    const entry=document.createElement('li');
+    const locked=i>=7+rankFor(stamps);
+    entry.dataset.symbol='item'+[0,1,2,3,4,5,0,1,4,2][i];
+    entry.textContent=name+' · '+(locked?[3,8,16][i-7]+'도장 해금':description);
+    if(collection.includes(i))entry.textContent+=' ✓';
+    return entry;
+  }));
+  $('book').showModal();
+};
 function ascentMenu(){
   const menu=document.createElement('select');menu.setAttribute('aria-label','밤길 도전 단계');
   for(let i=0;i<=unlockedAscent;i++)menu.add(new Option(i?'밤길 +'+i:'기본 밤길',String(i)));
@@ -44,7 +66,7 @@ function thump(volume,pitch=95){
 }
 function clearInput(){keys.clear();drag=null;dash=false;$('stick').hidden=true;}
 function start(kit=openingKit,ascent=openingAscent){
-  g=createGame(Math.random,$('mode')?.value||g.mode,Number(ascent.value));if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
+  g=createGame(Math.random,$('mode')?.value||g.mode,Number(ascent.value),stamps);credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
   title=false;paused=false;carry=0;clearInput();
   try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}
   sync();
@@ -56,23 +78,35 @@ function sync(){
   $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||dog.cool>0||dog.state==='back';
   $('dash').textContent=dog.cool>0?'준비 '+dog.cool.toFixed(1)+'초':dog.state==='back'?'귀환':dog.state==='follow'?'보내기':'부르기';
   $('dash').dataset.symbol=dog.state==='follow'?'ball':'whistle';
-  const t=Math.min(600,Math.floor(g.time));
+  const earned=g.seals+(g.phase==='ending'?2:0);
+  if(earned>credited){
+    stamps=Math.max(stamps,readStamps())+earned-credited;credited=earned;
+    try{localStorage.setItem(stampKey,String(stamps));}catch{}
+  }
+  $('mission').hidden=title||g.phase==='intro';
+  $('objective').textContent=g.seals===3?'최종 보스 · 오구':g.keeper?keepers[g.trail]+' 격파':trails[g.trail].name+' · 먼지 '+Math.min(g.hunt,huntQuota(g))+'/'+huntQuota(g);
+  $('seals').textContent='발도장 '+g.seals+'/3';
+  const t=Math.floor(g.time);
   $('hud').hidden=title;
   $('timer').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   $('life').textContent=g.hp;$('level').textContent='Lv.'+g.level;
   $('meters').hidden=title;$('health').value=g.hp;$('xp').max=levelCost(g.level);$('xp').value=g.xp;
   if(state===screen)return;
   screen=state;clearInput();const panel=$('panel');
-  panel.className='panel';panel.hidden=!['choice','treasure','lost','pause','reveal'].includes(state);
+  panel.className='panel';panel.hidden=!['choice','treasure','fork','lost','pause','reveal'].includes(state);
   if(panel.hidden)return;
   panel.replaceChildren();const h=document.createElement('h2'),p=document.createElement('p'),buttons=document.createElement('div');
   buttons.id='choices';panel.append(h,p,buttons);
   function button(label,action,symbol){const b=document.createElement('button');b.textContent=label;b.onclick=action;if(symbol!==undefined)b.dataset.symbol=symbol;buttons.append(b);}
   if(state==='choice'){h.textContent='친구 선택';skills.forEach((s,i)=>button(s+' +1 · '+descriptions[i],()=>{upgrade(g,i);sync();},'friend'+i));}
+  if(state==='fork'){
+    h.textContent='다음 산책길';p.textContent='발도장 '+g.seals+'/3';
+    trails.forEach((trail,i)=>button(trail.name+' · '+trail.perk,()=>{chooseTrail(g,i);sync();},['item4','item5','item1'][i]));
+  }
   if(state==='treasure'){
     h.textContent='기념품 선택';
-    p.textContent='다음 판에도 하나 계승';
-    for(const id of g.offers)button(relics[id][0]+' · '+['대기 −1초','반사 +1','지원 가속','범위 +20','회복 +1','귀환 피해 +4'][id],()=>{takeRelic(g,id);remember(id);sync();},'item'+id);
+    p.textContent='발견한 기념품은 다음 판에 선택 가능';
+    for(const id of g.offers)button(relics[id][0]+' · '+['대기 −1초','반사 +1','지원 가속','범위 +20','회복 +1','귀환 피해 +4','이동 +15%','공 발사 가속','대장 회복','귀환 폭 +50%'][id],()=>{takeRelic(g,id);remember(id);sync();},'item'+[0,1,2,3,4,5,0,1,4,2][id]);
   }
   if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();},'play');}
   if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치 · 아슬아슬 회피 '+g.perfect+'회';}
@@ -85,6 +119,7 @@ function sync(){
     h.textContent='“나 이제 일어나도 돼?”';p.textContent='“잠깐. 리트리버도 보스 하고 싶대.”';
   }else panel.removeAttribute('style');
   if(state==='lost'||state==='reveal'){
+    p.append(document.createElement('br'),album());
     const kit=starterMenu();
     if(collection.length){p.append(document.createElement('br'),'기념품 도감 '+collection.length+' / '+relics.length+'　');buttons.append(kit);}
     const ascent=ascentMenu();ascent.value=String(g.ascent);

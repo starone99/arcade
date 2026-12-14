@@ -1,5 +1,6 @@
 """Run with Playwright, CHROME_PATH, and a local DUO_URL."""
 import os
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 URL = os.environ.get("DUO_URL", "http://127.0.0.1:8741/duo/")
@@ -58,6 +59,25 @@ def check_controls(browser, width, height):
     page.close()
 
 
+def check_expedition(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page.add_init_script("""let seed=31;
+        Math.random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+        window.requestAnimationFrame=callback=>{window.tick=callback;return 1;};
+    """)
+    page.goto(URL)
+    page.locator("#start").click()
+    result = page.evaluate(Path(__file__).with_name("run.js").read_text())
+    assert result["forks"] == 2
+    assert page.evaluate("localStorage.getItem('arcade.duo.stamps.v1')") == "5"
+    page.reload()
+    page.locator("#album").click()
+    assert "5/8" in page.locator("#bookProgress").inner_text()
+    assert page.locator("#entries li").count() == 10
+    print(f"PASS complete expedition, rewards and reload in {result['seconds']:.0f} simulated seconds")
+    page.close()
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get("CHROME_PATH"))
     page = browser.new_page()
@@ -68,4 +88,5 @@ with sync_playwright() as playwright:
     for width, height in [(390, 844), (844, 390)]:
         check_controls(browser, width, height)
         print(f"PASS {width} × {height} simultaneous touch controls")
+    check_expedition(browser)
     browser.close()

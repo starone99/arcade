@@ -25,3 +25,12 @@
 [data-symbol="friend0"]{--ix:0%}[data-symbol="friend1"]{--ix:50%}[data-symbol="friend2"]{--ix:100%}
 [data-symbol="clock"]{--ix:33.3333%;--iy:100%}[data-symbol="heart"]{--iy:100%}
 #hud [data-symbol]::before{width:20px;height:20px;margin:0 3px}
+
+#mission{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#253e37;color:#fff3d4;border-radius:12px;padding:5px 12px;margin:2px 0 4px;font-size:14px;font-variant-numeric:tabular-nums}
+#seals{color:#ffda69}#album{color:#ffe49a;font-weight:750}
+@media(max-height:500px) and (orientation:landscape){main:has(#mission:not([hidden])){width:min(100%,calc((100svh - 100px)*1.44))}}
+
+#album{font-size:12px;background:#203642df;color:#fff1bf;border:1px solid #c1c8ae;border-radius:12px;min-height:34px;padding:4px 9px;text-align:left}
+#book{color:#203832;background:#fff8e4;border:3px solid #263736;border-radius:18px;width:min(94vw,460px);max-height:85svh}
+#book::backdrop{background:#172e32aa}#book h2{margin:0}#entries{padding:0;list-style:none}#entries li{padding:6px 0;border-bottom:1px solid #d9d4bc;font-size:14px}
+@media(max-width:560px),(max-height:500px){#album{font-size:11px;max-width:21em}#mission{font-size:12px}}
