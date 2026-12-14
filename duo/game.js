@@ -1,6 +1,6 @@
 import {createMusic} from './music.js?v=1';
-import {createGame,step,upgrade,levelCost,relics,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,evolutions,road,traits,traitRank,relicEffect} from './engine.js?v=loot1';
-import {paint,artReady} from './art.js?v=loot1';
+import {createGame,step,upgrade,levelCost,relics,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,evolutions,road,traits,traitRank,relicEffect} from './engine.js?v=ogufury1';
+import {paint,artReady} from './art.js?v=ogufury1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;

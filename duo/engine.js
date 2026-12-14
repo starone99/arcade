@@ -278,15 +278,19 @@ export function inRingGap(r,p){
 // Each warning stores its final footprint. A dash is optional for every shape.
 function bossPattern(g,b){
   if(!b.zones)return;
-  if(g.time>=b.nextPattern){
-    const soloMove=g.role===2 || (g.role===0 && b.pattern%3!==0);
+  if(g.role!==1 && !b.enraged && b.hp<=b.maxHp*.5){
+    b.enraged=true;b.pattern=3;b.nextPattern=Math.min(b.nextPattern,g.time+.35);
+  }
+  if(g.time>=b.nextPattern && !b.zones.some(z=>!z.spent)){
+    const index=b.pattern%(g.role===1?3:4);
+    const soloMove=g.role===2 || (g.role===0 && index!==0);
     const aim=Math.atan2(g.y-b.y,g.x-b.x);
     const from=g.role===2?b:spawnPosition(g.x+Math.cos(aim+1.9)*110,g.y+Math.sin(aim+1.9)*110,12);
     if(!soloMove)b.helper={x:from.x,y:from.y,castingUntil:g.time+1.4};
     const warn=(kind,x,y,r,angle=0,delay=1.15)=>{
       b.zones.push({kind,x,y,r,angle,helper:!soloMove,start:g.time,at:g.time+delay});
     };
-    const move=['star','lane','donut'][b.pattern%3];
+    const move=['star','lane','donut','leap'][index];
     if(g.role===0 && !soloMove){
       b.callout=b.hp<b.maxHp*.5?'몰티즈 · 두 번의 별낙하':'몰티즈 · 별낙하';
       warn('star',g.x,g.y,39);
@@ -297,11 +301,17 @@ function bossPattern(g,b){
       warn('lane',g.x,g.y,110,aim+Math.PI/2);
     }else{
       if(b.helper)b.helper.castingUntil=0;
-      b.callout={star:'오구 · 별찍기',lane:'오구 · 십자 휩쓸기',donut:'오구 · 고리 폭발'}[move];
-      switch(b.pattern%3){
+      b.callout={star:'오구 · 별찍기',lane:'오구 · 십자 휩쓸기',donut:'오구 · 고리 폭발',leap:b.enraged?'오구 격앙 · 뛰어찍기':'오구 · 뛰어찍기'}[move];
+      switch(index){
         case 0: warn('star',g.x,g.y,44);break;
         case 1: warn('lane',g.x,g.y,125,aim);warn('lane',g.x,g.y,125,aim+Math.PI/2,1.75);break;
         case 2: warn('donut',b.x,b.y,126);break;
+        case 3:{
+          const landing=spawnPosition(g.x+(g.moving?g.dx*44:0),g.y+(g.moving?g.dy*44:0),10);
+          warn('leap',landing.x,landing.y,b.enraged?60:50,0,1.15);
+          b.jump={x:b.x,y:b.y,to:landing,start:g.time,at:g.time+1.15};
+          break;
+        }
       }
     }
     b.calloutUntil=g.time+1.85;
@@ -315,7 +325,10 @@ function bossPattern(g,b){
     const c=Math.cos(z.angle),s=Math.sin(z.angle);
     const inside=z.kind==='lane'?Math.abs(dx*c+dy*s)<=z.r && Math.abs(dy*c-dx*s)<=18:
       d<=z.r && (z.kind!=='donut'||d>=69);
-    if(inside)hit(g,2);
+    if(z.kind==='leap'){
+      b.x=z.x;b.y=z.y;b.jump=null;b.lastSlam=g.time;b.restUntil=g.time+.8;
+    }
+    if(inside)hit(g,z.kind==='leap'?3:2);
   }
   b.zones=b.zones.filter(z=>g.time<z.at+.24);
 }
@@ -344,7 +357,7 @@ export function step(g,dt,input={}) {
   }
   if(g.drops.length)pickupRelics(g);
   if(g.phase==='wave' && g.seals===3){
-    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];const bossHp=Math.round(((g.role===1?95:g.role===0?145:170)+15*g.ascent)*(1+.75*g.pressure));g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false,zones:[],pattern:0,nextPattern:g.time+.35};
+    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];const bossHp=Math.round(((g.role===1?95:g.role===0?285:260)+15*g.ascent)*(1+.75*g.pressure));g.boss={...bossEntrance(g),hp:bossHp,maxHp:bossHp,beat:2,second:false,zones:[],pattern:0,nextPattern:g.time+.35};
   }
   if(g.phase==='wave' && g.hunt>=huntQuota(g) && !g.keeper)spawn(g,true);
   if(g.phase==='wave' && g.spawn<=0){
@@ -371,7 +384,8 @@ export function step(g,dt,input={}) {
     if(k.kind===1){k.burstUntil=g.time+.85;k.ax=g.x;k.ay=g.y;}
     if(k.kind===2&&!g.star)g.star={x:g.x,y:g.y,at:g.time+1.15};
   }
-  const targets=g.boss?[g.boss]:g.enemies;
+  const airborne=g.boss?.jump && g.time>g.boss.jump.start+.3;
+  const targets=airborne?[]:g.boss?[g.boss]:g.enemies;
   if(g.role===2)advanceDog(g,dt,targets);
   if(g.role===1 && g.pulse){
     const radius=(g.relics.includes(9)?230:185)+12*g.skills[2]+(g.relics.includes(3)?20:0);
@@ -380,7 +394,8 @@ export function step(g,dt,input={}) {
   }
   for(const e of targets){
     if(e.hp<=0)continue;
-    const d=Math.max(1,distance(e,g)),speed=(e.speed||23)*(e.slowUntil>g.time?.5:1);
+    const d=Math.max(1,distance(e,g)),speed=(e.speed||(e===g.boss && g.role!==1?(e.enraged?47:36):23))*(e.slowUntil>g.time?.5:1);
+    if(e===g.boss && (e.jump || e.restUntil>g.time))continue;
     if(e===g.boss && g.role===1 && e.beat<.65 && !(e.burstUntil>g.time))continue;
     if(e.species==='ram' && d<155 && !(e.readyAt>g.time)){
       e.readyAt=g.time+3.8;e.windUntil=g.time+.8;e.ax=g.x;e.ay=g.y;e.burstUntil=e.windUntil+.6;
@@ -393,7 +408,7 @@ export function step(g,dt,input={}) {
       const dx=(g.x-e.x)/d,dy=(g.y-e.y)/d;
       move(e,(dx-side*dy)*speed*dt,(dy+side*dx)*speed*dt,10);
     }
-    if(d<23) hit(g,e.species==='shell'?2:1);
+    if(d<23) hit(g,e.species==='shell'||(e===g.boss && g.role!==1)?2:1);
     if(g.rush>0 && d<(g.role===0&&g.relics.includes(9)?55:37)){
       if(!e.rushed || g.time-e.rushed>.3){e.hp-=(g.relics.includes(5)?6:3)+g.recallBonus;e.rushed=g.time;impact(g,e);}
     }
@@ -461,12 +476,13 @@ export function step(g,dt,input={}) {
       if(b.beat<=0){b.burstUntil=g.time+.7;b.beat=2.8;}
       return;
     }
-    // Aim the opening during wind-up, then hold it for both beats.
+    if(b.jump || b.restUntil>g.time)b.beat=Math.max(b.beat,.7);
+    // Alternate the escape side and lock it before the first slam.
     if(b.gap===undefined || (!b.second && b.beat<=.65 && !b.aimed)){
-      b.gap=Math.atan2(g.y-b.y,g.x-b.x);b.aimed=b.beat<=.65;
+      b.gap=Math.atan2(g.y-b.y,g.x-b.x)+(b.leftGap?-.95:.95);b.aimed=b.beat<=.65;
     }
-    if((b.beat-=dt)<=0){b.lastSlam=g.time;g.rings.push({x:b.x,y:b.y,r:0,gap:b.gap});if(b.second)b.aimed=false;b.beat=b.second?3.8:.66;b.second=!b.second;}
-    for(const r of g.rings){r.r+=108*dt;if(!r.hit && !inRingGap(r,g) && Math.abs(distance(r,g)-r.r)<7){r.hit=true;hit(g);}}
+    if((b.beat-=dt)<=0){b.lastSlam=g.time;g.rings.push({x:b.x,y:b.y,r:0,gap:b.gap});if(b.second){b.aimed=false;b.leftGap=!b.leftGap;}b.beat=b.second?(b.enraged?2.5:3.3):.66;b.second=!b.second;}
+    for(const r of g.rings){r.r+=(b.enraged?148:122)*dt;if(!r.hit && !inRingGap(r,g) && Math.abs(distance(r,g)-r.r)<7){r.hit=true;hit(g,b.enraged?2:1);}}
     g.rings=g.rings.filter(r=>r.r<850);
   } else {
     const alive=g.enemies.filter(e=>e.hp>0), dead=g.enemies.length-alive.length;

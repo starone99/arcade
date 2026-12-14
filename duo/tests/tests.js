@@ -132,7 +132,7 @@ test('별 낙하 예고 후 이동하면 피해를 피한다',()=>{
 });
 test('밤길 승급은 적 밀도와 보스 체력을 높인다',()=>{
   const g=game(),base=pacing(g);g.ascent=2;check(pacing(g).interval<base.interval);
-  g.seals=3;step(g,dt);check(g.boss.maxHp===200);
+  g.seals=3;step(g,dt);check(g.boss.maxHp===290);
 });
 test('세 보스전의 지원과 예고 범위, 회피 및 명중',()=>{
   for(const role of [0,1,2]){
@@ -149,6 +149,16 @@ test('세 보스전의 지원과 예고 범위, 회피 및 명중',()=>{
       g.x=z.x+220;g.y=z.y;b.zones=[{...z,spent:false,at:g.time}];g.immune=0;
       step(g,dt);check(g.hp===hp-2);b.zones=[];
     }
+  }
+});
+test('격앙 뛰어찍기는 착지 예고를 고정하고 회피 후 반격 시간을 준다',()=>{
+  for(const dodge of [true,false]){
+    const g=game();g.seals=3;step(g,dt);const b=g.boss;
+    b.hp=b.maxHp/2;b.nextPattern=g.time;b.beat=100;g.claw=g.ball=100;g.hp=10;
+    step(g,dt);const landing=b.jump.to;check(b.enraged && b.zones[0].kind==='leap');
+    run(g,72,dodge?{x:1}:{});
+    check(!b.jump && b.restUntil>g.time && b.x===landing.x && b.y===landing.y);
+    check(g.hp===(dodge?10:7));
   }
 });
 test('돌진 없이 충격파 틈으로 통과, 바깥쪽은 피해',()=>{

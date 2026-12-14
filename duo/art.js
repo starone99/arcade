@@ -1,4 +1,4 @@
-import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=loot1';
+import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=ogufury1';
 const ink='#172d30', cream='#fff3d7';
 function oval(c,x,y,a,b,color,stroke=true){
   c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fillStyle=color;c.fill();if(stroke)c.stroke();
@@ -279,7 +279,12 @@ export function paint(c,g,title=false){
     const b=g.boss,cast=b.zones?.find(z=>!z.helper && !z.spent);
     const impact=b.zones?.find(z=>!z.helper && z.spent);
     const beat=cast?Math.min(b.beat,(cast.at-g.time)*.55):b.beat;
-    bossPose(c,end?320:b.x,end?268:b.y+31,116,beat,g.time-Math.max(b.lastSlam??-Infinity,impact?.at??-Infinity),end);
+    if(b.jump && !end){
+      const j=b.jump,t=Math.min(1,Math.max(0,(g.time-j.start-.3)/(j.at-j.start-.3)));
+      const x=j.x+(j.to.x-j.x)*t,y=j.y+(j.to.y-j.y)*t;
+      oval(c,x,y,22,6,'#40352c55',false);
+      pose(c,2,1,x,y+31-(reducedMotion.matches?0:68*Math.sin(Math.PI*t)),116);
+    }else bossPose(c,end?320:b.x,end?268:b.y+31,116,beat,g.time-Math.max(b.lastSlam??-Infinity,impact?.at??-Infinity),end);
   }
   for(const r of g.rings){c.beginPath();c.strokeStyle='#482a37';c.lineWidth=8;c.arc(r.x,r.y,r.r,r.gap+gapHalfWidth,r.gap+2*Math.PI-gapHalfWidth);c.stroke();c.beginPath();c.strokeStyle='#ffa576';c.lineWidth=5;c.arc(r.x,r.y,r.r,r.gap+gapHalfWidth,r.gap+2*Math.PI-gapHalfWidth);c.stroke();}
   const x=end?420:g.x,y=end?260:g.y;

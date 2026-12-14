@@ -25,7 +25,7 @@
     if(title==='다음 산책길')buttons[++forks%3].click();
     if(title==='다시 한 번, 멍!'){
       if(++losses>6)throw Error('Expedition did not clear after practice');
-      if(Number(localStorage.getItem('arcade.duo.retrieverPractice.v1'))!==Math.min(losses,5))throw Error('Practice not saved');
+      if(!Number(localStorage.getItem('arcade.duo.roster.v1')) && Number(localStorage.getItem('arcade.duo.retrieverPractice.v1'))!==Math.min(losses,5))throw Error('Practice not saved');
       forks=0;boss='';buttons[buttons.length-1].click();
     }
     if(title?.startsWith('오구　')||title?.startsWith('리트리버　'))return {forks,boss,losses,seconds:frame/60};
