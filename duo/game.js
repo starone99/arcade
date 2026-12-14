@@ -16,6 +16,19 @@ function remember(id){
   collection.push(id);
   try{localStorage.setItem(collectionKey,JSON.stringify(collection));}catch{}
 }
+const relicIcons=['ribbon','tennis','bell','claw','bottle','badge','shoe','clockwork','snack','whistle-long'];
+const trainingIcons=[
+  ['blade','swift','shield','wave','chain','storm'],
+  ['crystal','cast','pulse','wave','chain','storm'],
+  ['friend0','friend1','friend2','wave','chain','storm']
+];
+function choiceIcon(element,name){
+  if(name.startsWith('friend') || name==='play'){element.dataset.symbol=name;return;}
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+  svg.setAttribute('aria-hidden','true');svg.setAttribute('class','choiceIcon');
+  use.setAttribute('href','media/choice-icons.svg#'+name);svg.append(use);element.prepend(svg);
+}
 const ascentKey='arcade.duo.ascent.v1';
 let unlockedAscent=0;
 try{unlockedAscent=Math.min(5,Math.max(0,parseInt(localStorage.getItem(ascentKey),10)||0));}catch{}
@@ -43,10 +56,9 @@ $('album').onclick=()=>{
   $('bookProgress').textContent=album()+' · 발견 '+collection.length+'/'+relics.length;
   $('entries').replaceChildren(...relics.slice(0,7+rankFor(stamps)).map(([name],i)=>{
     const entry=document.createElement('li');
-    entry.dataset.symbol='item'+[0,1,2,3,4,5,0,1,4,2][i];
     entry.textContent=name+' · '+relicEffect(Number(openingRole.value),i);
     if(collection.includes(i))entry.textContent+=' ✓';
-    return entry;
+    choiceIcon(entry,relicIcons[i]);return entry;
   }));
   $('book').showModal();
 };
@@ -105,26 +117,26 @@ function sync(){
   if(panel.hidden)return;
   panel.replaceChildren();const h=document.createElement('h2'),p=document.createElement('p'),buttons=document.createElement('div');
   buttons.id='choices';panel.append(h,p,buttons);
-  function button(label,action,symbol){const b=document.createElement('button');b.textContent=label;b.onclick=action;if(symbol!==undefined)b.dataset.symbol=symbol;buttons.append(b);}
+  function button(label,action,symbol){const b=document.createElement('button');b.textContent=label;b.onclick=action;if(symbol!==undefined)choiceIcon(b,symbol);buttons.append(b);}
   if(state==='choice'){
     h.textContent=['전사 수련','마법 수련','친구 선택'][g.role];
     g.hand.forEach(i=>{
       const [name,detail]=training[g.role][i];
       const rank=g.skills[i];
       button(name+' · '+(rank?'Lv.'+(rank+1):i===5?'진화':'신규')+' · '+detail,()=>{upgrade(g,i);sync();},
-        g.role===2 && i<3?'friend'+i:'item'+[3,2,5,9,1,7][i]);
+        trainingIcons[g.role][i]);
     });
     if(g.skills[3]+g.skills[4]>0 && !(g.skills[3] && g.skills[4]))
       p.textContent=training[g.role][g.skills[3]?4:3][0]+' 습득 시 '+training[g.role][5][0]+' 개방';
   }
   if(state==='fork'){
     h.textContent='다음 산책길';p.textContent='발도장 '+g.seals+'/3';
-    trails.forEach((trail,i)=>button(trail.name+' · '+(i===1?['돌진 피해 +2','파동 피해 +2',trail.perk][g.role]:trail.perk),()=>{chooseTrail(g,i);sync();},['item4','item5','item1'][i]));
+    trails.forEach((trail,i)=>button(trail.name+' · '+(i===1?['돌진 피해 +2','파동 피해 +2',trail.perk][g.role]:trail.perk),()=>{chooseTrail(g,i);sync();},['meadow','wind','stars'][i]));
   }
   if(state==='treasure'){
     h.textContent='기념품 선택';
     p.textContent='발견한 기념품은 다음 판에 선택 가능';
-    for(const id of g.offers)button(relics[id][0]+' · '+relicEffect(g.role,id),()=>{takeRelic(g,id);remember(id);sync();},'item'+[0,1,2,3,4,5,0,1,4,2][id]);
+    for(const id of g.offers)button(relics[id][0]+' · '+relicEffect(g.role,id),()=>{takeRelic(g,id);remember(id);sync();},relicIcons[id]);
   }
   if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();},'play');}
   if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치 · 아슬아슬 회피 '+g.perfect+'회';}
