@@ -233,8 +233,9 @@ export function paint(c,g,title=false){
     }
   }
   c.restore();
-  if(g.keeper && wide){
-    const sx=(g.keeper.x-view.x)*view.scale,sy=(g.keeper.y-view.y)*view.scale;
+  const tracked=g.boss||g.keeper;
+  if(tracked && wide && tracked.hp>0){
+    const sx=(tracked.x-view.x)*view.scale,sy=(tracked.y-view.y)*view.scale;
     if(sx<15||sx>W-15||sy<15||sy>H-15){
       c.save();c.translate(Math.max(18,Math.min(W-18,sx)),Math.max(18,Math.min(H-18,sy)));
       c.rotate(Math.atan2(sy-H/2,sx-W/2));c.beginPath();c.moveTo(12,0);c.lineTo(-7,-8);c.lineTo(-7,8);c.closePath();
