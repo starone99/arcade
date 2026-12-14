@@ -97,6 +97,22 @@ function renderRoad(){
     };
   }
 }
+const resetKey='arcade.duo.reset.v1';
+function resetSave(){
+  if(!window.confirm('이 브라우저의 캐릭터 해금, 기념품, 도장, 처치 수와 강화를 모두 지우고 처음부터 시작할까?'))return;
+  try{
+    const progressKeys=[collectionKey,ascentKey,roleKey,practiceKey,stampKey,traitKey,roadKey];
+    for(const key of Object.keys(localStorage)){
+      if(progressKeys.includes(key)||key.startsWith(killPrefix))localStorage.removeItem(key);
+    }
+    localStorage.setItem(resetKey,ledgerKey);
+  }catch{
+    window.alert('저장소에 접근할 수 없어. 브라우저의 사이트 데이터 설정을 확인해 줘.');return;
+  }
+  location.reload();
+}
+$('resetSave').onclick=resetSave;
+window.addEventListener('storage',e=>{if(e.key===resetKey)location.reload();});
 function canPrepare(){
   return unlockedRole>0 || collection.length>0 || traitRank(stamps,0)>0 || roadState().total>=road[0].cost;
 }
@@ -224,7 +240,7 @@ function sync(){
     const toggle=document.createElement('button');
     function label(){toggle.textContent='♫ 배경음악 '+(musicOn?'켜짐':'꺼짐');toggle.setAttribute('aria-pressed',String(musicOn));}
     toggle.onclick=()=>{musicOn=!musicOn;try{localStorage.setItem('arcade.duo.music',musicOn?'on':'off');}catch{}label();};
-    label();buttons.append(toggle);
+    label();buttons.append(toggle);button('세이브 초기화',resetSave);
   }
   if(state==='lost' && unlockedRole===0 && !g.lossCounted){
     g.lossCounted=true;losses=Math.min(5,losses+1);
@@ -242,6 +258,7 @@ function sync(){
     const kit=starterMenu();
     const role=roleMenu(state==='reveal'?Math.min(2,g.role+1):g.role);
     if(canPrepare())button('산책 준비',()=>showBook(role,kit));
+    else button('세이브 초기화',resetSave);
     button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit,role),'play');
   }
   buttons.firstChild?.focus({preventScroll:true});

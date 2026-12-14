@@ -87,6 +87,36 @@ def check_road(browser):
     page.close()
 
 
+def check_reset(browser):
+    context = browser.new_context()
+    page = context.new_page()
+    page.goto(URL)
+    page.evaluate("""()=>{
+      for(const name of ['ascent','roster','stamps','road','trait','retrieverPractice','kills.v1.a','kills.v1.b']){
+        localStorage.setItem('arcade.duo.'+name+(name.startsWith('kills')?'':'.v1'),'2');
+      }
+      localStorage.setItem('arcade.duo.relics.v1','[1]');
+      localStorage.setItem('arcade.duo.music','off');localStorage.setItem('arcade.other.score','8');
+    }""")
+    page.reload()
+    other = context.new_page()
+    other.goto(URL)
+    page.locator('#album').click()
+    page.once('dialog', lambda d: d.dismiss())
+    page.locator('#resetSave').click()
+    assert page.locator('#book').is_visible()
+    assert page.evaluate("localStorage.getItem('arcade.duo.roster.v1')") == '2'
+    page.once('dialog', lambda d: d.accept())
+    with page.expect_navigation():
+        page.locator('#resetSave').click()
+    other.locator('#album').wait_for(state='hidden')
+    assert not page.locator('#album').is_visible()
+    assert page.evaluate("Object.keys(localStorage).sort()") == [
+        'arcade.duo.music','arcade.duo.reset.v1','arcade.other.score']
+    assert page.evaluate("localStorage.getItem('arcade.other.score')") == '8'
+    context.close()
+
+
 def check_expedition(browser):
     page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page.add_init_script("""let seed=31;
@@ -136,6 +166,7 @@ with sync_playwright() as playwright:
     for width, height in [(390, 844), (844, 390)]:
         check_controls(browser, width, height)
         print(f"PASS {width} × {height} simultaneous touch controls")
+    check_reset(browser)
     check_road(browser)
     check_expedition(browser)
     browser.close()
