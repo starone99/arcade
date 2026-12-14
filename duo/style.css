@@ -99,3 +99,9 @@ main:has(.panel:not([hidden])) footer{visibility:hidden}
  .panel.title::before{flex:1 1 50%}
  .panel.title .coverCopy{width:48%}
 }
+#loadout{display:grid;gap:6px}#road h3{margin-bottom:4px}#road p{margin:4px 0}
+#steps{list-style:none;margin:10px 0;padding:0 0 0 12px}
+#steps li{position:relative;border-left:2px solid #acb9a3;padding:2px 0 10px 14px;font-size:14px}
+#steps li:before{content:"";position:absolute;left:-5px;top:6px;width:8px;height:8px;border-radius:50%;background:#82937c}
+#steps li.next{font-weight:750}#steps li.next:before{background:#c98a23}#steps li.later{color:#576254}
+#steps li:last-child{border-color:transparent}#road,#traitGroup{margin:12px 0}

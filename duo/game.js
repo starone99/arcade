@@ -1,6 +1,6 @@
 import {createMusic} from './music.js?v=1';
-import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,evolutions,traits,traitRank,relicEffect} from './engine.js?v=trails3';
-import {paint,artReady} from './art.js?v=trails3';
+import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,trailReward,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,evolutions,road,traits,traitRank,relicEffect} from './engine.js?v=growthroad1';
+import {paint,artReady} from './art.js?v=growthroad1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -28,7 +28,7 @@ function choiceIcon(element,name){
   const ns='http://www.w3.org/2000/svg';
   const svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
   svg.setAttribute('aria-hidden','true');svg.setAttribute('class','choiceIcon');
-  use.setAttribute('href','media/choice-icons.svg?v=trails3#'+name);svg.append(use);element.prepend(svg);
+  use.setAttribute('href','media/choice-icons.svg?v=growthroad1#'+name);svg.append(use);element.prepend(svg);
 }
 const ascentKey='arcade.duo.ascent.v1';
 let unlockedAscent=0;
@@ -45,7 +45,7 @@ const practiceKey='arcade.duo.retrieverPractice.v1';
 let losses=0;
 try{losses=Math.max(0,Math.min(5,parseInt(localStorage.getItem(practiceKey),10)||0));}catch{}
 const openingRole=roleMenu(0);
-if(unlockedRole)$('start').before(openingRole);
+
 const stampKey='arcade.duo.stamps.v1';
 function readStamps(){
   try{return Math.max(0,parseInt(localStorage.getItem(stampKey),10)||0);}catch{return 0;}
@@ -58,29 +58,74 @@ function album(){
 const traitKey='arcade.duo.trait.v1';
 let equipped=-1;
 try{const saved=Number(localStorage.getItem(traitKey)??-1);if(traitRank(stamps,saved))equipped=saved;}catch{}
-function showBook(role){
+// Separate counters let two open games credit kills without overwriting each other.
+const killPrefix='arcade.duo.kills.v1.';
+const ledgerKey=killPrefix+(globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2));
+const roadKey='arcade.duo.road.v1';
+let pageKills=0,creditedKills=0,bought=0;
+function roadState(){
+  let total=pageKills;
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(key?.startsWith(killPrefix) && key!==ledgerKey)total+=Math.max(0,parseInt(localStorage.getItem(key),10)||0);
+    }
+    bought=Math.max(bought,Math.min(road.length,parseInt(localStorage.getItem(roadKey),10)||0));
+  }catch{}
+  const spent=road.slice(0,bought).reduce((sum,step)=>sum+step.cost,0);
+  return {total,balance:Math.max(0,total-spent),level:bought};
+}
+function renderRoad(){
+  const {total,balance,level}=roadState();
+  $('road').hidden=total<road[0].cost && !level;
+  $('balance').textContent='사용 가능 '+balance+'처치';
+  $('steps').replaceChildren(...road.map((step,i)=>{
+    const li=document.createElement('li');
+    li.textContent=(i<level?'✓ ':'')+step.name+' · '+step.effect;
+    li.className=i<level?'owned':i===level?'next':'later';return li;
+  }));
+  const buy=$('buy'),next=road[level];
+  buy.hidden=!next;
+  if(next){
+    buy.textContent=next.cost+'처치로 강화';buy.setAttribute('aria-label',next.name+' · '+buy.textContent);buy.disabled=balance<next.cost;
+    buy.onclick=()=>{
+      const current=roadState();
+      if(current.level===level && current.balance>=next.cost){
+        bought=level+1;try{localStorage.setItem(roadKey,String(bought));}catch{}
+      }
+      renderRoad();
+    };
+  }
+}
+function canPrepare(){
+  return unlockedRole>0 || collection.length>0 || traitRank(stamps,0)>0 || roadState().total>=road[0].cost;
+}
+function showBook(role,kit){
+  const setup=$('loadout');setup.replaceChildren();
+  if(unlockedRole)setup.append(role);
+  if(collection.length)setup.append(kit);
   const picker=$('trait');
+  $('traitGroup').hidden=!traitRank(stamps,0);
   picker.replaceChildren(new Option('장착 안 함','-1'));
   traits.forEach((trait,id)=>{
-    const rank=traitRank(stamps,id);
-    const next=rank<3?' · 다음 '+(rank+1)*trait.cost+'도장':'';
-    const suffix=rank?'Lv.'+rank+' · '+trait.effect(rank)+next:'도장 '+trait.cost+'개에 개방';
-    const option=new Option(trait.name+' · '+suffix,String(id));option.disabled=!rank;picker.add(option);
+    const rank=traitRank(stamps,id);if(!rank)return;
+    picker.add(new Option(trait.name+' Lv.'+rank+' · '+trait.effect(rank),String(id)));
   });
   picker.value=String(equipped);
   picker.onchange=()=>{equipped=Number(picker.value);try{localStorage.setItem(traitKey,String(equipped));}catch{}};
-
+  $('bookProgress').hidden=!collection.length;
   $('bookProgress').textContent=album()+' · 발견 '+collection.length+'/'+relics.length;
-  $('entries').replaceChildren(...relics.slice(0,7+rankFor(stamps)).map(([name],i)=>{
-    const entry=document.createElement('li');
-    entry.textContent=name+' · '+relicEffect(role,i);
-    if(collection.includes(i))entry.textContent+=' ✓';
-    choiceIcon(entry,relicIcons[i]);return entry;
-  }));
-  $('book').showModal();
+  function listRelics(){
+    $('entries').replaceChildren(...collection.map(i=>{
+      const entry=document.createElement('li');
+      entry.textContent=relics[i][0]+' · '+relicEffect(Number(role.value),i);
+      choiceIcon(entry,relicIcons[i]);return entry;
+    }));
+  }
+  role.onchange=listRelics;listRelics();renderRoad();
+  $('book').showModal();$('book').querySelector('h2').focus({preventScroll:true});$('book').scrollTop=0;
 }
-$('album').textContent='산책 수첩 · 특성';
-$('album').onclick=()=>showBook(Number(openingRole.value));
+$('album').textContent='산책 준비';
 function starterMenu(){
   const select=document.createElement('select');
   select.setAttribute('aria-label','시작 기념품');
@@ -89,7 +134,8 @@ function starterMenu(){
   return select;
 }
 const openingKit=starterMenu();
-if(collection.length)$('start').before(openingKit);
+$('album').hidden=!canPrepare();
+$('album').onclick=()=>showBook(openingRole,openingKit);
 let music, musicOn=true, background=false;
 try{musicOn=localStorage.getItem('arcade.duo.music')!=='off';}catch{}
 function musicScene(){
@@ -105,7 +151,7 @@ function thump(volume,pitch=95){
 }
 function clearInput(){keys.clear();drag=null;$('stick').hidden=true;}
 function start(kit=openingKit,role=openingRole){
-  g=createGame(Math.random,'normal',0,stamps,Math.min(unlockedRole,Number(role.value)),unlockedRole===0?losses:null,equipped);credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
+  g=createGame(Math.random,'normal',0,stamps,Math.min(unlockedRole,Number(role.value)),unlockedRole===0?losses:null,equipped,roadState().level);creditedKills=0;credited=0;if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
   const action=g.role===2?'보내기·회수':['돌진','파동'][g.role];
   $('hint').textContent=(touchUI?'드래그 이동 · 자동 공격 · 탭 ':'방향키/WASD 이동 · 자동 공격 · Space ')+action;
   title=false;paused=false;background=false;carry=0;clearInput();
@@ -121,6 +167,10 @@ function sync(){
   $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||cooldown>0||(g.role===2&&dog.state==='back');
   $('dash').textContent=cooldown>0?'준비 '+cooldown.toFixed(1)+'초':g.role===0?'칼 돌진':g.role===1?'별빛 파동':dog.state==='back'?'귀환':dog.state==='follow'?'보내기':'부르기';
   $('dash').dataset.symbol=g.role===0?'item5':g.role===1?'item1':dog.state==='follow'?'ball':'whistle';
+  if(g.kills>creditedKills){
+    pageKills+=g.kills-creditedKills;creditedKills=g.kills;
+    try{localStorage.setItem(ledgerKey,String(pageKills));}catch{}
+  }
   const earned=g.seals+(g.phase==='ending'?2:0);
   if(earned>credited){
     if(g.phase==='ending' && g.role+1>unlockedRole && g.role<2){
@@ -189,12 +239,9 @@ function sync(){
 
   }else panel.removeAttribute('style');
   if(state==='lost'||state==='reveal'){
-    p.append(document.createElement('br'),album());
     const kit=starterMenu();
-    if(collection.length){p.append(document.createElement('br'),'기념품 도감 '+collection.length+' / '+relics.length+'　');buttons.append(kit);}
     const role=roleMenu(state==='reveal'?Math.min(2,g.role+1):g.role);
-    if(unlockedRole)buttons.prepend(role);
-    button('산책 특성',()=>showBook(Number(role.value)));
+    if(canPrepare())button('산책 준비',()=>showBook(role,kit));
     button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit,role),'play');
   }
   buttons.firstChild?.focus({preventScroll:true});

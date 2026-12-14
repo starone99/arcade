@@ -12,6 +12,13 @@ test('첫 리트리버 도전만 연습 횟수에 따라 완화',()=>{
   check(pressure(0,0)>pressure(0,3) && pressure(0,3)>pressure(0,4));
   check(pressure(0,5)===0 && pressure(0,null)===0 && pressure(1,0)===0 && pressure(2,0)===0);
 });
+test('성장길 누적 효과는 구매한 단계까지만 적용',()=>{
+  function build(level){const g=createGame(()=>.5,'normal',0,0,1,null,-1,level);g.phase='wave';g.spawn=100;return g;}
+  const first=build(0),last=build(5);
+  for(const g of [first,last]){step(g,dt,{x:1});commandDog(g);}
+  check(last.x>first.x && last.blast<first.blast);
+  last.phase='choice';last.hp=4;upgrade(last,0);check(last.hp===6);
+});
 test('장착 특성의 등급·이동·대기·회복',()=>{
   check(traitRank(1,0)===0 && traitRank(6,0)===3 && traitRank(200,2)===3);
   const build=id=>{const g=createGame(()=>.5,'normal',0,18,1,null,id);g.phase='wave';g.spawn=100;return g;};

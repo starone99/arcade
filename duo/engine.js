@@ -29,6 +29,13 @@ for(const [role,cards] of training.entries()){
   cards.push(specialties[role],['숨 고르기','처치마다 기술 대기 감소'],['가시 방패','피격 시 주변에 반격'],
     ['대장 사냥','대장·보스 타격 시 추가 피해'],['서리 가시','반격한 일반 적을 둔화']);
 }
+export const road=[
+  {cost:20,name:'가벼운 발걸음',effect:'이동 속도 +5%'},
+  {cost:45,name:'고른 호흡',effect:'기술 대기 −0.2초'},
+  {cost:75,name:'든든한 간식',effect:'레벨업 회복 +1'},
+  {cost:110,name:'침착한 회피',effect:'피격 후 보호 +0.2초'},
+  {cost:150,name:'단단한 앞발',effect:'기본 공격 피해 +1'}
+];
 export const traits=[
   {name:'발놀림',cost:2,effect:rank=>'이동 +'+5*rank+'%'},
   {name:'응급 처치',cost:4,effect:rank=>'대장 격파 시 체력 +'+rank},
@@ -116,10 +123,10 @@ export function pacing(g){
   const density=(rest?.62:cycle>29?1.55:1)*(modes[g.mode]||1)*(1+.08*g.ascent);
   return {interval:1/((1.65+1.5*progress)*density), cap:Math.ceil((12+36*progress)*density)};
 }
-export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,role=0,firstRunLosses=null,traitId=-1) {
+export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,role=0,firstRunLosses=null,traitId=-1,roadLevel=0) {
   const practicePressure=[.96,.875,.79,.705,.34,0];
   const pressure=role===0 ? practicePressure[firstRunLosses]||0 : 0;
-  return {role,pressure,traitId,traitRank:traitRank(stamps,traitId),nextSpecial:9,specialCount:0,blast:0,pulse:false,seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
+  return {role,roadLevel,pressure,traitId,traitRank:traitRank(stamps,traitId),nextSpecial:9,specialCount:0,blast:0,pulse:false,seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
     dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],offers:[],level:1,xp:0,kills:0,hand:[],previewed:[],skills:Array(training[role].length).fill(0),enemies:[],shots:[],fx:[],rings:[],
     rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:12,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
@@ -153,7 +160,7 @@ function move(p,dx,dy,r) {
   if(clearOfWalls(p.x,y,r)) p.y=y;
 }
 function skillCooldown(g){
-  return (g.relics.includes(0)?2:3)-(g.traitId===2?.2*g.traitRank:0);
+  return (g.relics.includes(0)?2:3)-(g.traitId===2?.2*g.traitRank:0)-(g.roadLevel>=2?.2:0);
 }
 export function commandDog(g,point){
   if(!['wave','boss'].includes(g.phase))return;
@@ -197,7 +204,7 @@ function advanceDog(g,dt,targets){
 }
 export function upgrade(g,i) {
   if(g.phase!=='choice' || !Number.isInteger(i) || i<0 || i>=g.skills.length || (g.hand.length && !g.hand.includes(i))) return;
-  g.skills[i]++; g.level++; g.hp=Math.min(10,g.hp+(g.relics.includes(4)?2:1)); g.phase='wave';
+  g.skills[i]++; g.level++; g.hp=Math.min(10,g.hp+(g.relics.includes(4)?2:1)+Number(g.roadLevel>=3)); g.phase='wave';
   if(g.level%3===0)draftRelics(g);
 }
 function spawn(g,keeper=false) {
@@ -244,7 +251,7 @@ function hit(g,damage=1) {
     g.fx.push({kind:'thorns',x:g.x,y:g.y,t:.25});
   }
   g.lastHit={at:g.time,amount:Math.min(g.hp,damage)};
-  g.hp=Math.max(0,g.hp-damage); g.immune=1.2-.45*g.pressure+(g.role===0?.18*g.skills[2]:0); if(g.hp<=4)g.relief=7;
+  g.hp=Math.max(0,g.hp-damage); g.immune=1.2+(g.roadLevel>=4?.2:0)-.45*g.pressure+(g.role===0?.18*g.skills[2]:0); if(g.hp<=4)g.relief=7;
   if(g.hp===0 && !g.rescued){
     g.rescued=true;g.hp=1;g.immune=2.5;notice(g,'친구가 지켜줬어!  ♥ 1');
   }else if(g.hp===0)g.phase='lost';
@@ -311,7 +318,7 @@ export function step(g,dt,input={}) {
   }
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
   else if(n){
-    const speed=(g.relics.includes(6)?152:132)*(1+(g.traitId===0?.05*g.traitRank:0));
+    const speed=(g.relics.includes(6)?152:132)*(1+(g.roadLevel>=1?.05:0)+(g.traitId===0?.05*g.traitRank:0));
     move(g,x/n*speed*dt,y/n*speed*dt,12);
   }
   if(g.phase==='wave' && g.seals===3){
@@ -393,7 +400,7 @@ export function step(g,dt,input={}) {
   }
   const reach=(g.role===0?90+14*g.skills[6]:63)+(g.relics.includes(3)?20:0);
   if(g.role!==1 && nearest && g.claw<=0 && distance(nearest,g)<reach){
-    for(const e of targets) if(distance(e,g)<reach){e.hp-=g.role===0?5+g.skills[0]+Number(g.relics.includes(1)):2;impact(g,e);}
+    for(const e of targets) if(distance(e,g)<reach){e.hp-=(g.role===0?5+g.skills[0]+Number(g.relics.includes(1)):2)+Number(g.roadLevel>=5);impact(g,e);}
     g.lastSlash=g.time;g.clawAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);
     g.fx.push({kind:'claw',x:g.x,y:g.y,a:g.clawAngle,t:.2});g.claw=g.role===0?.32/(1+.15*g.skills[1]+.2*Number(g.relics.includes(2))+.3*Number(g.relics.includes(7))):.45;
   }
@@ -402,7 +409,7 @@ export function step(g,dt,input={}) {
     if(!targets.includes(s.target)||s.target.hp<=0) s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
     if(!s.target){s.done=true;continue;}
     const d=distance(s,s.target);
-    if(d<=350*dt+8){s.target.hp-=g.role===1?3+g.skills[0]:2;impact(g,s.target);s.used.push(s.target);s.target=null;if(s.bounces--<=0)s.done=true;}
+    if(d<=350*dt+8){s.target.hp-=(g.role===1?3+g.skills[0]:2)+Number(g.roadLevel>=5);impact(g,s.target);s.used.push(s.target);s.target=null;if(s.bounces--<=0)s.done=true;}
     else {s.angle=Math.atan2(s.target.y-s.y,s.target.x-s.x);s.x+=(s.target.x-s.x)/d*350*dt;s.y+=(s.target.y-s.y)/d*350*dt;}
   }
   g.shots=g.shots.filter(s=>!s.done);
@@ -423,7 +430,7 @@ export function step(g,dt,input={}) {
   g.fx=g.fx.filter(f=>(f.t-=dt)>0);
   if(g.boss){
     const b=g.boss;
-    if(b.hp<=0){g.phase='ending';g.rings=[];b.zones=[];b.helper=null;return;}
+    if(b.hp<=0){g.kills++;g.phase='ending';g.rings=[];b.zones=[];b.helper=null;return;}
     bossPattern(g,b);
     if(g.phase==='lost')return;
     if(g.role===1){

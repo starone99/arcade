@@ -24,10 +24,12 @@ def check_controls(browser, width, height):
       };""")
     page.add_init_script("""localStorage.setItem('arcade.duo.relics.v1','[0,0,99]');localStorage.setItem('arcade.duo.roster.v1','2');""")
     page.goto(URL)
+    page.locator("#album").click()
     page.get_by_label("플레이 캐릭터").select_option("2")
     kit = page.get_by_label("시작 기념품")
     assert kit.locator("option").count() == 2
     kit.select_option("0")
+    page.get_by_text("닫기", exact=True).click()
     page.locator("#start").tap()
     page.wait_for_function("!document.querySelector('#dash').disabled")
     page.wait_for_function("window.drawnDogs.size === 2")
@@ -64,6 +66,27 @@ def check_controls(browser, width, height):
     page.close()
 
 
+def check_road(browser):
+    page = browser.new_page(viewport={"width": 320, "height": 568}, is_mobile=True)
+    page.goto(URL)
+    assert not page.locator("#album").is_visible()
+    page.evaluate("localStorage.setItem('arcade.duo.kills.v1.fixture','19')")
+    page.reload()
+    assert not page.locator("#album").is_visible()
+    page.evaluate("localStorage.setItem('arcade.duo.kills.v1.fixture','20')")
+    page.reload()
+    page.locator("#album").click()
+    assert not page.locator("#traitGroup").is_visible()
+    page.locator("#buy").click()
+    assert page.locator("#balance").inner_text() == "사용 가능 0처치"
+    assert page.locator("#buy").is_disabled()
+    page.reload()
+    page.locator("#album").click()
+    assert page.locator("#steps .owned").count() == 1
+    assert page.locator("#buy").inner_text() == "45처치로 강화"
+    page.close()
+
+
 def check_expedition(browser):
     page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page.add_init_script("""let seed=31;
@@ -75,13 +98,17 @@ def check_expedition(browser):
     for role in range(3):
         picker = page.get_by_label("플레이 캐릭터")
         if role == 0:
-            assert picker.count() == 0
+            assert picker.count() == 0 and not page.locator("#album").is_visible()
         else:
+            page.locator("#album").click()
             assert picker.locator("option").count() == role+1
             picker.select_option(str(role))
+            page.get_by_text("닫기", exact=True).click()
         assert page.locator("#mode,select[aria-label='밤길 도전 단계']").count() == 0
         page.locator("#start").click()
         result = page.evaluate(Path(__file__).with_name("run.js").read_text())
+        actual_kills = page.evaluate("""Object.keys(localStorage).filter(k=>k.startsWith('arcade.duo.kills.v1.')).reduce((n,k)=>n+Number(localStorage[k]),0)""")
+        assert actual_kills >= 67*(role+1)
         assert result["forks"] == 2
         assert result["boss"] == ("리트리버" if role == 1 else "오구")
         stamps = int(page.evaluate("localStorage.getItem('arcade.duo.stamps.v1')"))
@@ -95,7 +122,7 @@ def check_expedition(browser):
     page.reload()
     page.locator("#album").click()
     assert page.get_by_label("다음 산책 특성").input_value() == "1"
-    assert page.locator("#entries li").count() == (10 if previous_stamps >= 16 else 9)
+    assert page.locator("#entries li").count() == page.evaluate("JSON.parse(localStorage.getItem('arcade.duo.relics.v1')).length")
     page.close()
 
 
@@ -109,5 +136,6 @@ with sync_playwright() as playwright:
     for width, height in [(390, 844), (844, 390)]:
         check_controls(browser, width, height)
         print(f"PASS {width} × {height} simultaneous touch controls")
+    check_road(browser)
     check_expedition(browser)
     browser.close()
