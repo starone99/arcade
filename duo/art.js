@@ -8,7 +8,7 @@ function line(c,points,color,width){
   points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.strokeStyle=ink;c.lineWidth=2;
 }
 function load(name){
-  const image=new Image();image.src=new URL('./media/'+name+'.webp',import.meta.url);return image;
+  const image=new Image();image.src=new URL('./media/'+name+'.webp?v=cast2',import.meta.url);return image;
 }
 const cast=load('cast'),meadow=load('meadow');
 export const artReady=Promise.all([cast.decode(),meadow.decode()]);
@@ -57,7 +57,8 @@ export function paint(c,g,title=false){
   if(g.immune>0&&!end)c.globalAlpha=.65;
   const stomp=end && g.ending>3 && g.ending<4 ? Math.abs(Math.sin((g.ending-3)*Math.PI*2))*4 : 0;
   const bob=!end && g.moving ? Math.sin(g.time*17)*2 : 0;
-  sprite(c,x-17,y-5-stomp+bob,1,'dog',end&&g.ending>2,g.dx<0);sprite(c,x+13,y+6-bob,.87,'white',false,g.dx<0);c.globalAlpha=1;
+  sprite(c,x-(end?17:24),y-5-stomp+bob,end?1:1.4,'dog',end&&g.ending>2,g.dx<0);
+  sprite(c,x+(end?13:22),y+6-bob,end?.87:1.22,'white',false,g.dx<0);c.globalAlpha=1;
   if(end && g.ending>2){
     const pts=[[x-26,y-24],[x-27,y-37],[x-18,y-32],[x-13,y-41],[x-7,y-32],[x,y-38],[x-2,y-24]];
     c.beginPath();pts.forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.closePath();c.fillStyle='#ffd968';c.fill();c.stroke();

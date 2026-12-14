@@ -1,5 +1,5 @@
-import {createGame,step,upgrade,skills,levelCost} from './engine.js';
-import {paint} from './art.js';
+import {createGame,step,upgrade,skills,levelCost} from './engine.js?v=cast2';
+import {paint,artReady} from './art.js?v=cast2';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -42,7 +42,13 @@ function sync(){
   }else panel.removeAttribute('style');
   buttons.firstChild?.focus({preventScroll:true});
 }
-$('start').onclick=start;
+const startButton=$('start');
+startButton.onclick=start;
+artReady.then(()=>{startButton.disabled=false;}).catch(()=>{
+  startButton.textContent='그림 다시 불러오기';
+  startButton.disabled=false;
+  startButton.onclick=()=>location.reload();
+});
 $('pause').onclick=()=>{paused=!paused;sync();};
 $('dash').onpointerdown=e=>{e.preventDefault();dash=true;};
 $('dash').onclick=()=>{dash=true;};

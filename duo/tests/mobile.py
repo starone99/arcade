@@ -10,9 +10,18 @@ def check_controls(browser, width, height):
                             has_touch=True, is_mobile=True, device_scale_factor=2)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script("""window.drawnDogs=new Set();
+      const original=CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage=function(img,x,y,...rest){
+        const result=original.call(this,img,x,y,...rest);
+        if(document.querySelector('#dash:not(:disabled)') && img.src?.includes('/cast.webp')
+           && y===0 && (x===0 || x===256)) window.drawnDogs.add(x);
+        return result;
+      };""")
     page.goto(URL)
     page.locator("#start").tap()
     page.wait_for_function("!document.querySelector('#dash').disabled")
+    page.wait_for_function("window.drawnDogs.size === 2")
     session = page.context.new_cdp_session(page)
 
     def touch(kind, points):

@@ -24,6 +24,7 @@ test('모든 화면 캔버스 렌더링',()=>{const ctx=document.createElement('
 const frame=document.createElement('iframe');
 frame.title='실제 게임 화면';
 const loaded=new Promise(resolve=>frame.onload=resolve);frame.src='../';document.body.append(frame);await loaded;
+while(frame.contentDocument.querySelector('#start').disabled)await new Promise(resolve=>setTimeout(resolve,20));
 test('실제 화면의 시작·일시정지·재개 버튼',()=>{
   const doc=frame.contentDocument;
   doc.querySelector('#start').click();check(doc.querySelector('#panel').hidden);
