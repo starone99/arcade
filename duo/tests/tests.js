@@ -13,7 +13,7 @@ test('근접 공격 및 공의 연쇄 타격',()=>{const g=game(),a=enemy(g,10,4
 test('경험치 선택 중 시간 정지 및 중복 선택 방지',()=>{const g=game();g.xp=6;enemy(g,10,2);step(g,dt);const t=g.time;run(g,90);check(g.phase==='choice'&&g.time===t);
   upgrade(g,10);check(g.phase==='choice');upgrade(g,2);upgrade(g,2);check(g.phase==='wave'&&g.level===2&&g.skills[2]===1);});
 for(let i=0;i<3;i++)test('지원기 '+(i+1),()=>{const g=game();g.skills[i]=1;g.hp=5;g.claw=g.ball=5;const e=enemy(g,40,5);step(g,dt);check(i===2?g.hp===6:e.hp===4);});
-test('접촉 무적과 패배 후 정지',()=>{const g=game();g.hp=2;g.claw=g.ball=100;enemy(g,1,100);run(g,50);check(g.hp===1);run(g,50);check(g.phase==='lost');const t=g.time;run(g,30);check(g.time===t);});
+test('접촉 무적과 패배 후 정지',()=>{const g=game();g.rescued=true;g.hp=2;g.claw=g.ball=100;enemy(g,1,100);run(g,50);check(g.hp===1);run(g,50);check(g.phase==='lost');const t=g.time;run(g,30);check(g.time===t);});
 test('10분 보스 등장, 두 번의 충격파, 승리 후 엔딩',()=>{const g=game();g.time=BOSS_TIME-2*dt;enemy(g,200,3);step(g,dt);check(g.phase==='wave');run(g,2);check(g.phase==='boss'&&!g.enemies.length);
   run(g,170);check(g.rings.length===2);g.boss.hp=1;g.x=g.boss.x;g.y=g.boss.y;g.claw=0;step(g,dt);run(g,200);check(g.phase==='ending'&&g.ending>3);});
 test('오구의 예고·착지·회복·패배 프레임',()=>{
@@ -25,6 +25,24 @@ test('보물 선택 중 정지, 중복 방지, 돌진 기념품 효과',()=>{
   check(g.phase==='treasure' && new Set(g.offers).size===3);const t=g.time;run(g,30);check(t===g.time);
   takeRelic(g,5);check(g.phase==='treasure');takeRelic(g,0);takeRelic(g,0);check(g.relics.length===1);
   step(g,dt,{dash:true});check(g.dash===2);g.phase='choice';g.level=5;upgrade(g,1);check(!g.offers.includes(0));
+});
+test('첫 치명타는 1 HP와 무적, 그 뒤에는 패배',()=>{
+  const g=game();g.hp=1;enemy(g,1,100);g.claw=g.ball=100;step(g,dt);
+  check(g.rescued&&g.hp===1&&g.immune>2);run(g,160);check(g.phase==='lost');
+});
+test('위험 직전 돌진 보상 및 입력 버퍼',()=>{
+  const g=game();g.dash=.07;enemy(g,30,100);g.claw=g.ball=9;step(g,dt,{dash:true});run(g,5);
+  check(g.perfect===1&&g.rush>0&&g.dash<2.2&&g.hp===10);
+});
+test('별 낙하 예고 후 이동하면 피해를 피한다',()=>{
+  for(const move of [false,true]){
+    const g=game();g.time=90;step(g,dt);check(g.star&&g.hp===10);
+    run(g,75,move?{x:1}:{});check(!g.star&&g.hp===(move?10:8));
+  }
+});
+test('밤길 승급은 적 밀도와 보스 체력을 높인다',()=>{
+  const g=game(),base=pacing(g);g.ascent=2;check(pacing(g).interval<base.interval);
+  g.time=BOSS_TIME;step(g,dt);check(g.boss.maxHp===270);
 });
 await artReady;
 test('부담이 큰 구간 뒤에는 출현 간격 증가',()=>{const g=game();g.time=34;const peak=pacing(g);g.time=45;check(pacing(g).interval>peak.interval);});

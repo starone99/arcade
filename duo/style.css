@@ -2,3 +2,7 @@
 @media(pointer:coarse){#pad{min-height:72px;border-radius:18px;background:#e2e5cd;padding:12px}footer{gap:10px;margin-top:10px}#dash{min-height:58px;min-width:88px}#hint{font-size:13px}}
 @media(max-width:560px) and (orientation:portrait){main{width:100%}.stage{border-radius:16px}.coverCopy{gap:4px}.panel.title{padding:3%}.coverCopy p{max-width:14em}.coverCopy button,.coverCopy select{padding:4px 10px}body{align-content:center}}
 @media(max-height:500px) and (orientation:landscape){main{width:min(100%,calc((100svh - 64px)*1.44));position:relative}header{min-height:44px}footer{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));pointer-events:none}footer>*{pointer-events:auto}#pad{flex:0 1 17vw}#dash{font-size:13px}.coverCopy{gap:3px}.coverCopy h1{font-size:38px}.coverCopy p{margin:0}}
+
+.coverCopy{max-height:100%;overflow:auto;align-content:start}.coverCopy>select{max-width:100%}
+.panel:has(#choices){overflow-y:auto;align-content:safe center}
+@media(max-height:520px),(max-width:560px){.coverCopy:has(>select){grid-template-columns:auto auto;align-items:center;gap:4px}.coverCopy:has(>select) h1{font-size:28px}.coverCopy:has(>select) h1 br{display:none}.coverCopy:has(>select) p{display:none}}

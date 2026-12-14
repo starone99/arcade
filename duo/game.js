@@ -1,5 +1,5 @@
-import {createGame,step,upgrade,skills,levelCost,relics,takeRelic} from './engine.js?v=relic1';
-import {paint,artReady} from './art.js?v=motion1';
+import {createGame,step,upgrade,skills,levelCost,relics,takeRelic} from './engine.js?v=impact1';
+import {paint,artReady} from './art.js?v=impact1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -16,6 +16,14 @@ function remember(id){
   collection.push(id);
   try{localStorage.setItem(collectionKey,JSON.stringify(collection));}catch{}
 }
+const ascentKey='arcade.duo.ascent.v1';
+let unlockedAscent=0;
+try{unlockedAscent=Math.min(5,Math.max(0,parseInt(localStorage.getItem(ascentKey),10)||0));}catch{}
+function ascentMenu(){
+  const menu=document.createElement('select');menu.setAttribute('aria-label','밤길 도전 단계');
+  for(let i=0;i<=unlockedAscent;i++)menu.add(new Option(i?'밤길 +'+i:'기본 밤길',String(i)));
+  return menu;
+}
 function starterMenu(){
   const select=document.createElement('select');
   select.setAttribute('aria-label','시작 기념품');
@@ -25,16 +33,18 @@ function starterMenu(){
 }
 const openingKit=starterMenu();
 if(collection.length)$('start').before(openingKit);
-function thump(volume){
+const openingAscent=ascentMenu();
+if(unlockedAscent)$('start').before(openingAscent);
+function thump(volume,pitch=95){
   if(!audio)return;
   const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
-  osc.frequency.setValueAtTime(95,now);osc.frequency.exponentialRampToValueAtTime(34,now+.14);
+  osc.frequency.setValueAtTime(pitch,now);osc.frequency.exponentialRampToValueAtTime(34,now+.14);
   gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.001,now+.16);
   osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.17);
 }
 function clearInput(){keys.clear();drag=null;dash=false;$('stick').hidden=true;}
-function start(kit=openingKit){
-  g=createGame(Math.random,$('mode')?.value||g.mode);if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
+function start(kit=openingKit,ascent=openingAscent){
+  g=createGame(Math.random,$('mode')?.value||g.mode,Number(ascent.value));if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
   title=false;paused=false;carry=0;clearInput();
   try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}
   sync();
@@ -42,7 +52,7 @@ function start(kit=openingKit){
 function sync(){
   const state=title?'title':paused?'pause':g.phase==='ending'&&g.ending>=3?'reveal':g.phase;
   $('pause').hidden=title||!['intro','wave','boss'].includes(g.phase);
-  $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||g.dash>0;
+  $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||g.dash>.14;
   $('dash').textContent=g.dash>0?'돌진 · '+g.dash.toFixed(1)+'초':(touchUI?'합동 돌진':'합동 돌진 · Space');
   const t=Math.min(600,Math.floor(g.time));
   $('hud').textContent=title?'멍멍 생존단':Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'　♥ '+g.hp+'　Lv.'+g.level;
@@ -61,15 +71,21 @@ function sync(){
     for(const id of g.offers)button(relics[id][0]+' · '+relics[id][1],()=>{takeRelic(g,id);remember(id);sync();});
   }
   if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();});}
-  if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치';}
+  if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치 · 아슬아슬 회피 '+g.perfect+'회';}
   if(state==='reveal'){
+    if(g.ascent===unlockedAscent && unlockedAscent<5){
+      unlockedAscent++;
+      try{localStorage.setItem(ascentKey,String(unlockedAscent));}catch{}
+    }
     panel.style.background='linear-gradient(transparent 45%,#102526ee)';panel.style.alignContent='end';panel.style.color='white';panel.style.paddingBottom='3%';
     h.textContent='“나 이제 일어나도 돼?”';p.textContent='“잠깐. 리트리버도 보스 하고 싶대.”';
   }else panel.removeAttribute('style');
   if(state==='lost'||state==='reveal'){
     const kit=starterMenu();
     if(collection.length){p.append(document.createElement('br'),'기념품 도감 '+collection.length+' / '+relics.length+'　');buttons.append(kit);}
-    button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit));
+    const ascent=ascentMenu();ascent.value=String(g.ascent);
+    if(unlockedAscent)buttons.append(ascent);
+    button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit,ascent));
   }
   buttons.firstChild?.focus({preventScroll:true});
 }
@@ -116,8 +132,12 @@ function frame(now){
     while(carry>=1/60){
       const x=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
       const y=Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
+      const perfect=g.perfect,rescued=g.rescued,impact=g.impactAt;
       const touch=drag&&Math.hypot(drag.dx,drag.dy)>5, before=g.ending;
       step(g,1/60,{x:touch?drag.dx:x,y:touch?drag.dy:y,dash});dash=false;carry-=1/60;
+      if(g.rescued!==rescued)thump(.12,250);
+      else if(g.perfect!==perfect)thump(.095,420);
+      else if(g.impactAt!==impact && g.time-(g.lastImpactSound??-1)>.14){thump(.038,140);g.lastImpactSound=g.time;}
       if([3.3,3.9].some(t=>before<t&&g.ending>=t))thump(.13);
     }
   }

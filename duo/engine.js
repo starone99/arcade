@@ -29,13 +29,13 @@ export function pacing(g){
   const progress=Math.min(1,g.time/BOSS_TIME);
   const cycle=g.time%55;
   const rest=g.time<14 || cycle>43 || g.relief>0;
-  const density=(rest?.62:cycle>29?1.55:1)*(modes[g.mode]||1);
+  const density=(rest?.62:cycle>29?1.55:1)*(modes[g.mode]||1)*(1+.08*g.ascent);
   return {interval:1/((1.1+2.5*progress)*density), cap:Math.ceil((12+36*progress)*density)};
 }
-export function createGame(random = Math.random,mode='normal') {
-  return {random,mode,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
+export function createGame(random = Math.random,mode='normal',ascent=0) {
+  return {random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
     relics:[],offers:[],level:1,xp:0,kills:0,skills:[0,0,0],enemies:[],shots:[],fx:[],rings:[],
-    spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
+    rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:90,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
 function move(p,dx,dy,r) {
   const clear = (x,y) => !walls.some(w => x+r>w.x && x-r<w.x+w.w && y+r>w.y && y-r<w.y+w.h);
@@ -55,30 +55,59 @@ function spawn(g) {
   if(distance(e,g)<95){e.x=W-e.x;e.y=H-e.y;}
   g.enemies.push(e);
 }
-function hit(g) {
+function notice(g,text){
+  g.notice=text;g.noticeUntil=g.time+1.05;
+}
+function impact(g,target){
+  target.flashUntil=g.time+.09;
+  g.impactAt=g.time;
+  g.fx.push({kind:'spark',x:target.x,y:target.y,t:.16});
+}
+function hit(g,damage=1) {
   if(g.immune>0 || g.rush>0) return;
-  g.hp--; g.immune=1.2; if(g.hp<=4)g.relief=7;
-  if(g.hp<=0) g.phase='lost';
+  g.hp=Math.max(0,g.hp-damage); g.immune=1.2; if(g.hp<=4)g.relief=7;
+  if(g.hp===0 && !g.rescued){
+    g.rescued=true;g.hp=1;g.immune=2.5;notice(g,'친구가 지켜줬어!  ♥ 1');
+  }else if(g.hp===0)g.phase='lost';
 }
 export function step(g,dt,input={}) {
   if(g.phase==='intro') {g.intro+=dt;if(g.intro>=3) g.phase='wave';return;}
   if(g.phase==='ending') {g.ending+=dt;return;}
   if(!['wave','boss'].includes(g.phase)) return;
   g.time+=dt;
-  for(const k of ['dash','rush','relief','immune','spawn','claw','ball','support']) g[k]-=dt;
+  for(const k of ['dash','rush','dashBuffer','relief','immune','spawn','claw','ball','support']) g[k]-=dt;
   let x=input.x||0,y=input.y||0,n=Math.hypot(x,y);
   g.moving=Boolean(n || g.rush>0);
   if(n && g.rush<=0){g.dx=x/n;g.dy=y/n;}
-  if(input.dash && g.dash<=0){g.rush=.22;g.dash=g.relics.includes(0)?2:3;}
+  if(input.dash)g.dashBuffer=.14;
+  if(g.dashBuffer>0 && g.dash<=0){
+    const danger=g.enemies.some(e=>distance(e,g)<32) ||
+      g.rings.some(r=>!r.hit && Math.abs(distance(r,g)-r.r)<16) ||
+      (g.star && g.star.at-g.time<.18 && distance(g.star,g)<40);
+    g.dashBuffer=0;g.rush=.22;g.dash=g.relics.includes(0)?2:3;
+    if(danger && g.immune<=0){g.perfect++;g.dash-=.85;notice(g,'아슬아슬 회피!');}
+  }
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
   else if(n) move(g,x/n*132*dt,y/n*132*dt,12);
   if(g.phase==='wave' && g.time>=BOSS_TIME){
-    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.enemies=[];g.shots=[];g.boss={x:360,y:65,hp:220,maxHp:220,beat:2,second:false};
+    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];g.boss={x:360,y:65,hp:220+25*g.ascent,maxHp:220+25*g.ascent,beat:2,second:false};
   }
   if(g.phase==='wave' && g.spawn<=0){
     const wave=pacing(g);
     if(g.enemies.length<wave.cap)spawn(g);
     g.spawn=wave.interval;
+  }
+  if(g.phase==='wave' && g.time>=g.nextStar){
+    g.star={x:g.x,y:g.y,at:g.time+1.15};
+    g.nextStar=g.time+(g.mode==='gentle'?19:g.mode==='hard'?9:13);
+  }
+  if(g.star && g.time>=g.star.at){
+    const star=g.star;g.star=null;
+    g.fx.push({kind:'starburst',x:star.x,y:star.y,t:.29});
+    if(distance(star,g)<40 && g.immune<=0 && g.rush<=0){
+      hit(g,2+Math.min(3,g.starHits));g.starHits++;
+    }else g.starHits=0;
+    if(g.phase==='lost')return;
   }
   const targets=g.boss?[g.boss]:g.enemies;
   for(const e of targets){
@@ -86,14 +115,14 @@ export function step(g,dt,input={}) {
     move(e,(g.x-e.x)/d*speed*dt,(g.y-e.y)/d*speed*dt,10);
     if(d<23) hit(g);
     if(g.rush>0 && d<37){
-      if(!e.rushed || g.time-e.rushed>.3){e.hp-=g.relics.includes(5)?6:3;e.rushed=g.time;}
+      if(!e.rushed || g.time-e.rushed>.3){e.hp-=g.relics.includes(5)?6:3;e.rushed=g.time;impact(g,e);}
     }
   }
   if(g.phase==='lost') return;
   const nearest=targets.reduce((best,e)=>!best||distance(e,g)<distance(best,g)?e:best,null);
   const reach=g.relics.includes(3)?83:63;
   if(nearest && g.claw<=0 && distance(nearest,g)<reach){
-    for(const e of targets) if(distance(e,g)<reach)e.hp-=2;
+    for(const e of targets) if(distance(e,g)<reach){e.hp-=2;impact(g,e);}
     g.clawAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);
     g.fx.push({kind:'claw',x:g.x,y:g.y,a:g.clawAngle,t:.2});g.claw=.45;
   }
@@ -102,7 +131,7 @@ export function step(g,dt,input={}) {
     if(!targets.includes(s.target)||s.target.hp<=0) s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
     if(!s.target){s.done=true;continue;}
     const d=distance(s,s.target);
-    if(d<=350*dt+8){s.target.hp-=2;s.used.push(s.target);s.target=null;if(s.bounces--<=0)s.done=true;}
+    if(d<=350*dt+8){s.target.hp-=2;impact(g,s.target);s.used.push(s.target);s.target=null;if(s.bounces--<=0)s.done=true;}
     else {s.angle=Math.atan2(s.target.y-s.y,s.target.x-s.x);s.x+=(s.target.x-s.x)/d*350*dt;s.y+=(s.target.y-s.y)/d*350*dt;}
   }
   g.shots=g.shots.filter(s=>!s.done);
