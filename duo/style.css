@@ -63,3 +63,18 @@ main:has(.panel:not([hidden])) footer{visibility:hidden}
  .panel.ending:not([hidden]){inset:auto 0 max(10px,env(safe-area-inset-bottom));background:#19362f!important}
  .panel p{margin:4px 0 8px}
 }
+
+@media (max-width:600px), (max-height:500px) and (orientation:landscape) {
+ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ main,main:has(#mission:not([hidden])){width:100%;height:100dvh;max-height:100%;display:flex;flex-direction:column}
+ header,#mission,#meters,footer{flex:none}
+ header{padding-inline:8px}#mission{border-radius:0;margin:0}#meters{padding:0}
+ .stage{flex:1;min-height:0;border:0;border-radius:0;box-shadow:none;overflow:hidden}
+ canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+ footer{min-height:54px;margin:0;padding:3px 8px}#pad{min-height:48px}#dash{min-height:46px}
+ main:has(.panel:not([hidden])) footer{display:none}
+}
+@media (max-height:500px) and (orientation:landscape) {
+ main{position:relative}header{padding-right:51%}#mission:not([hidden]){position:absolute;right:4px;top:9px;width:48%}
+ footer{position:absolute;bottom:0;left:0;right:0;z-index:1}#pad{background:#fff8debf}
+}

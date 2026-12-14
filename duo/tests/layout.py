@@ -12,13 +12,14 @@ with sync_playwright() as p:
    if(!active&&document.querySelector('#pause').hidden)return;
    if(checked.has(state))return;checked.add(state);
    const canvas=document.querySelector('canvas').getBoundingClientRect();
-   if(Math.abs(canvas.width/canvas.height-1.44)>.005||document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight+1)throw Error(state+' viewport overflow '+JSON.stringify([innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight,canvas.width,canvas.height]));
+   if(document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight+1)throw Error(state+' viewport overflow '+JSON.stringify([innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight,canvas.width,canvas.height]));
+   if(state==='battle' && (innerWidth<=600||innerHeight<=500) && canvas.width*canvas.height<innerWidth*innerHeight*.62)throw Error('arena too small');
    const buttons=active?[...panel.querySelectorAll('button,select')]:['#pause','#pad','#dash'].map(x=>document.querySelector(x));
    for(const btn of buttons){
      if(!btn.getClientRects().length)continue;
      const r=btn.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
      if(r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||!btn.contains(hit))throw Error(state+' hidden '+btn.textContent);
-     if(!active && btn.closest('footer') && r.left<canvas.right && r.right>canvas.left && r.top<canvas.bottom && r.bottom>canvas.top)throw Error('control covers arena');
+     if(!active && innerHeight>500 && btn.closest('footer') && r.left<canvas.right && r.right>canvas.left && r.top<canvas.bottom && r.bottom>canvas.top)throw Error('control covers arena');
    }
   };auditLayout()}""")
   page.locator('#start').click()

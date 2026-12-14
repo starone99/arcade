@@ -1,5 +1,5 @@
-import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=growth2';
-import {paint,artReady} from './art.js?v=growth2';
+import {createGame,step,upgrade,levelCost,relics,takeRelic,commandDog,camera,W,H,trails,keepers,huntQuota,chooseTrail,rankFor,roster,bossName,training,relicEffect} from './engine.js?v=viewport3';
+import {paint,artReady} from './art.js?v=viewport3';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
@@ -183,8 +183,8 @@ for(const surface of [canvas,$('pad')]){
 const taps=new Map();
 function fieldCommand(e){
   const rect=canvas.getBoundingClientRect(),view=camera(g);
-  commandDog(g,{x:view.x+(e.clientX-rect.left)*W/rect.width/view.scale,
-                y:view.y+(e.clientY-rect.top)*H/rect.height/view.scale});
+  commandDog(g,{x:view.x+(e.clientX-rect.left)*canvas.width/rect.width/view.scale,
+                y:view.y+(e.clientY-rect.top)*canvas.height/rect.height/view.scale});
 }
 canvas.addEventListener('pointerdown',e=>{
   if(paused)return;
@@ -214,6 +214,16 @@ function frame(now){
       if([3.3,3.9].some(t=>before<t&&g.ending>=t))thump(.13);
     }
   }
-  if(!title)paint(ctx,g);sync();requestAnimationFrame(frame);
+  if(!title){
+    const mobile=matchMedia('(max-width:600px), (max-height:500px) and (orientation:landscape)').matches;
+    const flexible=mobile && !['intro','ending','reveal'].includes(g.phase);
+    const w=flexible?canvas.clientWidth:W,h=flexible?canvas.clientHeight:H;
+    if(w && h){
+      g.viewWidth=w;g.viewHeight=h;
+      if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;}
+      paint(ctx,g);
+    }
+  }
+  sync();requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

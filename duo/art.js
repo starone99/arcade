@@ -1,4 +1,4 @@
-import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=growth2';
+import {W,H,walls,gapHalfWidth,arena,camera,trails,bossName} from './engine.js?v=viewport3';
 const ink='#172d30', cream='#fff3d7';
 function oval(c,x,y,a,b,color,stroke=true){
   c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fillStyle=color;c.fill();if(stroke)c.stroke();
@@ -121,16 +121,17 @@ function field(c,wide){
     line(c,[[w.x+6,w.y+4],[w.x+w.w-6,w.y+4]],'#de9070',3);}
 }
 export function paint(c,g,title=false){
-  c.save();c.clearRect(0,0,W,H);c.lineWidth=2;c.strokeStyle=ink;
+  const width=g.viewWidth||W,height=g.viewHeight||H;
+  c.save();c.clearRect(0,0,width,height);c.lineWidth=2;c.strokeStyle=ink;
   const end=g.phase==='ending',zoom=end?1-Math.min(1,g.ending/3)*.43:1;
   if(end){c.fillStyle='#cfaa83';c.fillRect(0,0,W,H);for(let y=18;y<H;y+=45)line(c,[[0,y],[W,y]],'#b78e68',2);}
   const wide=!title && !end && g.phase!=='intro',view=camera(g);
   if(wide){c.scale(view.scale,view.scale);c.translate(-view.x,-view.y);}
   c.translate(W/2,H/2);c.scale(zoom,zoom);c.translate(-W/2,-H/2);field(c,wide);
-  if(wide&&g.seals){c.save();c.globalAlpha=.12;c.fillStyle=trails[g.trail].tint;c.fillRect(view.x,view.y,W/view.scale,H/view.scale);c.restore();}
+  if(wide&&g.seals){c.save();c.globalAlpha=.12;c.fillStyle=trails[g.trail].tint;c.fillRect(view.x,view.y,width/view.scale,height/view.scale);c.restore();}
   if(!end){
     const x0=wide?Math.floor(view.x/W):0,y0=wide?Math.floor(view.y/H):0;
-    const x1=wide?Math.floor((view.x+W/view.scale)/W):0,y1=wide?Math.floor((view.y+H/view.scale)/H):0;
+    const x1=wide?Math.floor((view.x+width/view.scale)/W):0,y1=wide?Math.floor((view.y+height/view.scale)/H):0;
     for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
       c.save();c.translate(i*W,j*H);
       meadowMotion(c,{...g,x:g.x-i*W,y:g.y-j*H});c.restore();
@@ -145,7 +146,7 @@ export function paint(c,g,title=false){
     }
   }
   if(!end && g.time>90){
-    c.fillStyle='rgba(45,55,115,'+Math.min(.17,(g.time-90)/2400)+')';c.fillRect(view.x,view.y,W/view.scale,H/view.scale);
+    c.fillStyle='rgba(45,55,115,'+Math.min(.17,(g.time-90)/2400)+')';c.fillRect(view.x,view.y,width/view.scale,height/view.scale);
     for(let i=0;i<9;i++){
       const light=.5+.5*Math.sin(g.time*2+i);
       oval(c,20+(i*89)%690+4*Math.sin(g.time+i),20+(i*131)%460,1+light,1+light,'#ffef9a',false);
@@ -259,18 +260,18 @@ export function paint(c,g,title=false){
   const tracked=g.boss||g.keeper;
   if(tracked && wide && tracked.hp>0){
     const sx=(tracked.x-view.x)*view.scale,sy=(tracked.y-view.y)*view.scale;
-    if(sx<15||sx>W-15||sy<15||sy>H-15){
+    if(sx<15||sx>width-15||sy<15||sy>height-15){
       const top=g.boss&&sx>190&&sx<530?70:18;
-      c.save();c.translate(Math.max(18,Math.min(W-18,sx)),Math.max(top,Math.min(H-18,sy)));
-      c.rotate(Math.atan2(sy-H/2,sx-W/2));c.beginPath();c.moveTo(12,0);c.lineTo(-7,-8);c.lineTo(-7,8);c.closePath();
+      c.save();c.translate(Math.max(18,Math.min(width-18,sx)),Math.max(top,Math.min(height-18,sy)));
+      c.rotate(Math.atan2(sy-height/2,sx-width/2));c.beginPath();c.moveTo(12,0);c.lineTo(-7,-8);c.lineTo(-7,8);c.closePath();
       c.fillStyle='#ffcf54';c.fill();c.strokeStyle=ink;c.lineWidth=2;c.stroke();c.restore();
     }
   }
   if(g.noticeUntil>g.time && !end){
     c.save();c.font='bold 17px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle=ink;
-    const x=Math.max(100,Math.min(W-100,(g.x-view.x)*view.scale)),y=Math.max(75,(g.y-view.y)*view.scale-45);
+    const x=Math.max(100,Math.min(width-100,(g.x-view.x)*view.scale)),y=Math.max(75,(g.y-view.y)*view.scale-45);
     c.strokeText(g.notice,x,y);c.fillStyle='#fff0a2';c.fillText(g.notice,x,y);c.restore();
   }
-  if(g.phase==='boss'){c.fillStyle=ink;c.fillRect(210,18,300,10);c.fillStyle='#ff976d';c.fillRect(210,18,300*Math.max(0,g.boss.hp)/(g.boss.maxHp||220),10);
-    c.textAlign='center';c.fillStyle=cream;c.font='bold 16px system-ui';c.fillText('최종 보스 · '+bossName(g),360,51);}
+  if(g.phase==='boss'){c.fillStyle=ink;c.fillRect(width/2-150,18,300,10);c.fillStyle='#ff976d';c.fillRect(width/2-150,18,300*Math.max(0,g.boss.hp)/(g.boss.maxHp||220),10);
+    c.textAlign='center';c.fillStyle=cream;c.font='bold 16px system-ui';c.fillText('최종 보스 · '+bossName(g),width/2,51);}
 }

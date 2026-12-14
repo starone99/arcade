@@ -3,7 +3,8 @@ export const W = 720, H = 500;
 export const arena={left:-920,right:1640,top:-650,bottom:1150};
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 export function camera(g){
-  const scale=.84,w=W/scale,h=H/scale;
+  const width=g.viewWidth||W,height=g.viewHeight||H;
+  const scale=Math.max(.84,width/(arena.right-arena.left),height/(arena.bottom-arena.top)),w=width/scale,h=height/scale;
   return {scale,x:clamp(g.x-w/2,arena.left,arena.right-w),y:clamp(g.y-h/2,arena.top,arena.bottom-h)};
 }
 export const walls = [{x:-140,y:85,w:105,h:24},{x:840,y:480,w:105,h:24}];
@@ -171,7 +172,7 @@ function spawn(g,keeper=false) {
   const side=Math.floor(g.random()*4), t=g.random(), tough=g.random()<.12+g.seals*.1;
   const e={x:side<2?side*(W-20)+10:t*W,y:side>=2?(side-2)*(H-20)+10:t*H,
     hp:(tough?6:2)+g.seals*(tough?3:1),speed:(tough?34:38+g.random()*18)*(1+.16*g.seals)*(g.trail===1?1.22:1),tough};
-  const view=camera(g),width=W/view.scale,height=H/view.scale;
+  const view=camera(g),width=(g.viewWidth||W)/view.scale,height=(g.viewHeight||H)/view.scale;
   e.x=clamp(view.x+(side<2?side*width:t*width),arena.left+10,arena.right-10);
   e.y=clamp(view.y+(side>=2?(side-2)*height:t*height),arena.top+10,arena.bottom-10);
   if(distance(e,g)<95){e.x=view.x+width/2;e.y=view.y+height/2;}
