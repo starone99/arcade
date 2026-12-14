@@ -14,6 +14,11 @@
     if(frame%90===0 && !document.querySelector('#dash').disabled)document.querySelector('#dash').click();
     window.auditLayout?.();
     const title=document.querySelector('#panel:not([hidden]) h2')?.textContent;
+    if(boss && document.querySelector('#pause').hidden && document.querySelector('#panel').hidden){
+      const role=document.querySelector('select[aria-label="플레이 캐릭터"]')?.value||'0';
+      const saved=Number(localStorage.getItem('arcade.duo.roster.v1'));
+      if(saved<Math.min(2,Number(role)+1))throw Error('Missing unlock before ending dialogue');
+    }
     const buttons=document.querySelectorAll('#choices button');
     if(['전사 수련','마법 수련','친구 선택'].includes(title))buttons[upgrade++%3].click();
     if(title==='기념품 선택')buttons[0].click();

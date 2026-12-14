@@ -84,6 +84,10 @@ function sync(){
   $('dash').dataset.symbol=g.role===0?'item5':g.role===1?'item1':dog.state==='follow'?'ball':'whistle';
   const earned=g.seals+(g.phase==='ending'?2:0);
   if(earned>credited){
+    if(g.phase==='ending' && g.role+1>unlockedRole && g.role<2){
+      unlockedRole=g.role+1;g.newRole=unlockedRole;
+      try{localStorage.setItem(roleKey,String(unlockedRole));}catch{}
+    }
     stamps=Math.max(stamps,readStamps())+earned-credited;credited=earned;
     try{localStorage.setItem(stampKey,String(stamps));}catch{}
   }
@@ -121,8 +125,7 @@ function sync(){
     panel.style.background='linear-gradient(transparent 45%,#102526ee)';panel.classList.add('ending');panel.style.color='white';panel.style.paddingBottom='3%';
     h.textContent=g.role===1?'리트리버　“다음엔 같이 놀자!”':'오구　“나 이제 일어나도 돼?”';
     p.textContent=g.role===1?'몰티즈　“응, 이번엔 한 팀이야.”':'몰티즈　“잠깐. 리트리버도 보스 하고 싶대.”';
-    const next=Math.min(2,g.role+1);
-    if(next>unlockedRole){unlockedRole=next;p.append(document.createElement('br'),roster[next]+' 해금');try{localStorage.setItem(roleKey,String(next));}catch{}}
+    if(g.newRole)p.append(document.createElement('br'),roster[g.newRole]+' 해금');
 
   }else panel.removeAttribute('style');
   if(state==='lost'||state==='reveal'){
