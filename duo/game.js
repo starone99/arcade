@@ -1,5 +1,5 @@
-import {createGame,step,upgrade,skills,levelCost} from './engine.js?v=cast2';
-import {paint,artReady} from './art.js?v=cast2';
+import {createGame,step,upgrade,skills,levelCost} from './engine.js?v=motion1';
+import {paint,artReady} from './art.js?v=motion1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;

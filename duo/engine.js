@@ -72,15 +72,16 @@ export function step(g,dt,input={}) {
   const nearest=targets.reduce((best,e)=>!best||distance(e,g)<distance(best,g)?e:best,null);
   if(nearest && g.claw<=0 && distance(nearest,g)<63){
     for(const e of targets) if(distance(e,g)<63)e.hp-=2;
-    g.fx.push({kind:'claw',x:g.x,y:g.y,t:.2});g.claw=.45;
+    g.clawAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);
+    g.fx.push({kind:'claw',x:g.x,y:g.y,a:g.clawAngle,t:.2});g.claw=.45;
   }
-  if(nearest && g.ball<=0){g.shots.push({x:g.x,y:g.y,target:nearest,used:[],bounces:1+Math.floor(g.level/5)});g.ball=.92;}
+  if(nearest && g.ball<=0){g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.x,y:g.y,target:nearest,used:[],bounces:1+Math.floor(g.level/5)});g.ball=.92;}
   for(const s of g.shots){
     if(!targets.includes(s.target)||s.target.hp<=0) s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
     if(!s.target){s.done=true;continue;}
     const d=distance(s,s.target);
     if(d<=350*dt+8){s.target.hp-=2;s.used.push(s.target);s.target=null;if(s.bounces--<=0)s.done=true;}
-    else {s.x+=(s.target.x-s.x)/d*350*dt;s.y+=(s.target.y-s.y)/d*350*dt;}
+    else {s.angle=Math.atan2(s.target.y-s.y,s.target.x-s.x);s.x+=(s.target.x-s.x)/d*350*dt;s.y+=(s.target.y-s.y)/d*350*dt;}
   }
   g.shots=g.shots.filter(s=>!s.done);
   if(g.support<=0){
@@ -101,7 +102,7 @@ export function step(g,dt,input={}) {
   if(g.boss){
     const b=g.boss;
     if(b.hp<=0){g.phase='ending';g.rings=[];return;}
-    if((b.beat-=dt)<=0){g.rings.push({x:b.x,y:b.y,r:0});b.beat=b.second?3.8:.66;b.second=!b.second;}
+    if((b.beat-=dt)<=0){b.lastSlam=g.time;g.rings.push({x:b.x,y:b.y,r:0});b.beat=b.second?3.8:.66;b.second=!b.second;}
     for(const r of g.rings){r.r+=108*dt;if(!r.hit && Math.abs(distance(r,g)-r.r)<7){r.hit=true;hit(g);}}
     g.rings=g.rings.filter(r=>r.r<850);
   } else {
