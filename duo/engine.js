@@ -213,6 +213,7 @@ export function step(g,dt,input={}) {
     g.fx.push({kind:'pulse',x:g.x,y:g.y,t:.35,radius});g.pulse=false;
   }
   for(const e of targets){
+    if(e.hp<=0)continue;
     const d=Math.max(1,distance(e,g)),speed=e.speed||23;
     if(e===g.boss && g.role===1 && e.beat<.65 && !(e.burstUntil>g.time))continue;
     if(e.burstUntil>g.time){
@@ -225,7 +226,7 @@ export function step(g,dt,input={}) {
     }
   }
   if(g.phase==='lost') return;
-  const nearest=targets.reduce((best,e)=>!best||distance(e,g)<distance(best,g)?e:best,null);
+  const nearest=targets.reduce((best,e)=>e.hp>0&&(!best||distance(e,g)<distance(best,g))?e:best,null);
   const reach=(g.role===0?90:63)+(g.relics.includes(3)?20:0);
   if(g.role!==1 && nearest && g.claw<=0 && distance(nearest,g)<reach){
     for(const e of targets) if(distance(e,g)<reach){e.hp-=g.role===0?5+g.skills[0]+Number(g.relics.includes(1)):2;impact(g,e);}

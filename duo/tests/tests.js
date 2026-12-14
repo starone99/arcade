@@ -86,6 +86,13 @@ test('이동 중 반대쪽을 찍은 칼 돌진은 조준 방향을 유지한다
   const g=createGame();g.phase='wave';g.spawn=99;
   commandDog(g,{x:g.x-80,y:g.y});run(g,8,{x:1});check(g.x<320&&g.dx===-1);
 });
+test('파동으로 쓰러진 적과 보스는 같은 프레임에 접촉 피해를 주지 않는다',()=>{
+  for(const boss of [false,true]){
+    const g=createGame(()=>.5,'normal',0,0,1);g.phase=boss?'boss':'wave';g.hp=1;g.rescued=true;g.spawn=99;
+    const e={x:g.x+20,y:g.y,hp:3,beat:2};if(boss)g.boss=e;else g.enemies.push(e);
+    commandDog(g);step(g,dt);check(g.hp===1 && (boss?g.phase==='ending':g.kills===1));
+  }
+});
 await artReady;
 test('부담이 큰 구간 뒤에는 출현 간격 증가',()=>{const g=game();g.time=34;const peak=pacing(g);g.time=45;check(pacing(g).interval>peak.interval);});
 test('난이도 선택 및 저체력 피격 후 회복 시간',()=>{const g=game();g.time=35;g.mode='hard';const hard=pacing(g);g.mode='gentle';check(pacing(g).cap<hard.cap);
