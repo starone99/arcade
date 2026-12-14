@@ -14,6 +14,10 @@ with sync_playwright() as p:
    const canvas=document.querySelector('canvas').getBoundingClientRect();
    if(document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight+1)throw Error(state+' viewport overflow '+JSON.stringify([innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight,canvas.width,canvas.height]));
    if(state==='battle' && (innerWidth<=600||innerHeight<=500) && canvas.width*canvas.height<innerWidth*innerHeight*.62)throw Error('arena too small');
+   if(panel.classList.contains('title') && (innerWidth<=600 || innerHeight<=500)){
+     const art=getComputedStyle(panel,'::before'),box=panel.getBoundingClientRect();
+     if(art.backgroundSize!=='contain'||parseFloat(art.height)<60||panel.scrollHeight>panel.clientHeight+1||box.bottom>innerHeight+1)throw Error('opening artwork or menu cropped');
+   }
    const buttons=active?[...panel.querySelectorAll('button,select')]:['#pause','#pad','#dash'].map(x=>document.querySelector(x));
    for(const btn of buttons){
      if(!btn.getClientRects().length)continue;

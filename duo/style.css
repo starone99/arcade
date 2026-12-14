@@ -83,3 +83,19 @@ main:has(.panel:not([hidden])) footer{visibility:hidden}
 .choiceIcon{display:inline-block;width:26px;height:26px;margin-right:6px;vertical-align:middle}
 
 #life.critical{color:#832c30;background:#ffe0cf;border-radius:5px;padding-right:3px}
+
+@media (max-width:600px), (max-height:500px) and (orientation:landscape) {
+ main:has(.panel.title){height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ .panel.title{display:flex;flex-direction:column;align-items:stretch;justify-content:center;justify-content:safe center;gap:10px;padding:10px;background:#102957}
+ .panel.title::before{content:"";flex:1 1 auto;min-height:60px;background:url(media/moon.webp?v=smile1) center/contain no-repeat}
+ .panel.title .coverCopy{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:460px;align-self:center;justify-items:stretch;align-items:center;gap:6px;overflow:visible;max-height:none}
+ .panel.title h1,.panel.title .coverCopy:has(>select) h1{font-size:28px;grid-column:1/-1}
+ .panel.title h1 br{display:none}
+ .panel.title #album{grid-column:1/-1;max-width:none}
+ .panel.title #start{grid-column:1/-1}
+}
+@media (max-height:500px) and (orientation:landscape) {
+ .panel.title{flex-direction:row;align-items:stretch}
+ .panel.title::before{flex:1 1 50%}
+ .panel.title .coverCopy{width:48%}
+}
