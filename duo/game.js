@@ -1,5 +1,5 @@
-import {createGame,step,upgrade,skills,levelCost,relics,takeRelic} from './engine.js?v=impact1';
-import {paint,artReady} from './art.js?v=impact1';
+import {createGame,step,upgrade,skills,levelCost,relics,takeRelic} from './engine.js?v=wind1';
+import {paint,artReady} from './art.js?v=wind1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;

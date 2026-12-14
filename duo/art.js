@@ -1,4 +1,4 @@
-import {W,H,walls} from './engine.js';
+import {W,H,walls,gapHalfWidth} from './engine.js?v=wind1';
 const ink='#172d30', cream='#fff3d7';
 function oval(c,x,y,a,b,color,stroke=true){
   c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fillStyle=color;c.fill();if(stroke)c.stroke();
@@ -57,6 +57,39 @@ function bossPose(c,x,y,size,beat,sinceSlam,end=false){
   const squash=frame===2?1+.13*(1-sinceSlam/.24):1;
   pose(c,2,frame,x,y-lift*9,size,false,-lift*.08,squash);
 }
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function meadowMotion(c,g){
+  const t=g.phase==='intro'?g.intro:g.time+3;
+  const reduced=reducedMotion.matches;
+  c.save();c.lineCap='round';
+  for(let i=0;i<(reduced?14:44);i++){
+    const x=13+(i*127)%694,y=17+(i*87)%465;
+    const breeze=Math.sin(t*2.2-x*.012-y*.008);
+    const d=Math.hypot(x-g.x,y-g.y);
+    const stepBend=g.moving && d<54?(x-g.x)*(1-d/54)*.42:0;
+    const bend=(reduced?.6:3.6)*breeze+stepBend;
+    c.strokeStyle=i%3?'#709455':'#849e5f';c.lineWidth=1.4;
+    c.beginPath();
+    for(let j=-1;j<=1;j++){
+      c.moveTo(x,y);c.quadraticCurveTo(x+j*2+bend*.3,y-2,x+j*4+bend,y-5-Math.abs(j));
+    }
+    c.stroke();
+  }
+  if(!reduced){
+    for(let i=0;i<9;i++){
+      const x=((t*(16+i%3*6)+i*103)%(W+36))-18,y=28+(i*73)%(H-55)+Math.sin(t*1.4+i)*7;
+      c.save();c.translate(x,y);c.rotate(.3+Math.sin(t*2+i)*.7);
+      oval(c,0,0,4.8,1.9,i%3?'#769653':'#e3af77',false);c.restore();
+    }
+    for(let i=0;i<3;i++){
+      const age=(t+i*2.2)%6.6;if(age>2.5)continue;
+      const x=age*94+i*160-65,y=54+i*142;
+      c.strokeStyle='rgba(255,252,211,'+(.32*Math.sin(Math.PI*age/2.5))+')';
+      c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+24,y-9,x+50,y+9,x+79,y-4);c.stroke();
+    }
+  }
+  c.restore();
+}
 function field(c){
   if(meadow.naturalWidth)c.drawImage(meadow,0,0,W,H);
   for(const w of walls){c.fillStyle='#234d4e';c.fillRect(w.x+3,w.y+6,w.w,w.h);c.fillStyle='#b96052';c.fillRect(w.x,w.y,w.w,w.h);
@@ -66,7 +99,7 @@ export function paint(c,g,title=false){
   c.save();c.clearRect(0,0,W,H);c.lineWidth=2;c.strokeStyle=ink;
   const end=g.phase==='ending',zoom=end?1-Math.min(1,g.ending/3)*.43:1;
   if(end){c.fillStyle='#cfaa83';c.fillRect(0,0,W,H);for(let y=18;y<H;y+=45)line(c,[[0,y],[W,y]],'#b78e68',2);}
-  c.translate(W/2,H/2);c.scale(zoom,zoom);c.translate(-W/2,-H/2);field(c);
+  c.translate(W/2,H/2);c.scale(zoom,zoom);c.translate(-W/2,-H/2);field(c);if(!end)meadowMotion(c,g);
   if(end){
     for(let y=4;y<H;y+=10)for(const side of [0,W])line(c,[[side,y],[side+(side?9:-9),y+2]],'#dfceb0',3);
     c.fillStyle='#865b48';c.fillRect(130,-70,460,40);
@@ -104,9 +137,9 @@ export function paint(c,g,title=false){
     sprite(c,e.x,e.y+Math.sin(g.time*5+e.x*.05)*1.4,e.tough?.78:.51,'dust',false,e.x>g.x);c.restore();
 
   }
-  if(g.boss && !end && g.boss.beat<.65){c.save();c.setLineDash([6,5]);c.strokeStyle='#793d28';c.lineWidth=3;c.beginPath();c.arc(g.boss.x,g.boss.y,40+(1-g.boss.beat/.65)*10,0,2*Math.PI);c.stroke();c.restore();}
+  if(g.boss && !end && g.boss.beat<.65){c.save();c.setLineDash([6,5]);c.strokeStyle='#793d28';c.lineWidth=3;c.beginPath();c.arc(g.boss.x,g.boss.y,40+(1-g.boss.beat/.65)*10,(g.boss.gap||0)+gapHalfWidth,(g.boss.gap||0)+2*Math.PI-gapHalfWidth);c.stroke();c.restore();}
   if(g.boss)bossPose(c,end?320:g.boss.x,end?268:g.boss.y+31,116,g.boss.beat,g.time-(g.boss.lastSlam??-Infinity),end);
-  for(const r of g.rings){c.beginPath();c.strokeStyle='#482a37';c.lineWidth=8;c.arc(r.x,r.y,r.r,0,2*Math.PI);c.stroke();c.beginPath();c.strokeStyle='#ffa576';c.lineWidth=5;c.arc(r.x,r.y,r.r,0,2*Math.PI);c.stroke();}
+  for(const r of g.rings){c.beginPath();c.strokeStyle='#482a37';c.lineWidth=8;c.arc(r.x,r.y,r.r,r.gap+gapHalfWidth,r.gap+2*Math.PI-gapHalfWidth);c.stroke();c.beginPath();c.strokeStyle='#ffa576';c.lineWidth=5;c.arc(r.x,r.y,r.r,r.gap+gapHalfWidth,r.gap+2*Math.PI-gapHalfWidth);c.stroke();}
   const x=end?420:g.x,y=end?260:g.y;
   if(g.immune>0&&!end)c.globalAlpha=.65;
   const stomp=end && g.ending>3 && g.ending<4 ? Math.abs(Math.sin((g.ending-3)*Math.PI*2))*4 : 0;

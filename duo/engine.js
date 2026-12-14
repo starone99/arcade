@@ -70,6 +70,11 @@ function hit(g,damage=1) {
     g.rescued=true;g.hp=1;g.immune=2.5;notice(g,'친구가 지켜줬어!  ♥ 1');
   }else if(g.hp===0)g.phase='lost';
 }
+export const gapHalfWidth=.40;
+export function inRingGap(r,p){
+  const angle=Math.atan2(p.y-r.y,p.x-r.x)-r.gap;
+  return Math.cos(angle)>Math.cos(gapHalfWidth);
+}
 export function step(g,dt,input={}) {
   if(g.phase==='intro') {g.intro+=dt;if(g.intro>=3) g.phase='wave';return;}
   if(g.phase==='ending') {g.ending+=dt;return;}
@@ -82,7 +87,7 @@ export function step(g,dt,input={}) {
   if(input.dash)g.dashBuffer=.14;
   if(g.dashBuffer>0 && g.dash<=0){
     const danger=g.enemies.some(e=>distance(e,g)<32) ||
-      g.rings.some(r=>!r.hit && Math.abs(distance(r,g)-r.r)<16) ||
+      g.rings.some(r=>!r.hit && !inRingGap(r,g) && Math.abs(distance(r,g)-r.r)<16) ||
       (g.star && g.star.at-g.time<.18 && distance(g.star,g)<40);
     g.dashBuffer=0;g.rush=.22;g.dash=g.relics.includes(0)?2:3;
     if(danger && g.immune<=0){g.perfect++;g.dash-=.85;notice(g,'아슬아슬 회피!');}
@@ -153,8 +158,12 @@ export function step(g,dt,input={}) {
   if(g.boss){
     const b=g.boss;
     if(b.hp<=0){g.phase='ending';g.rings=[];return;}
-    if((b.beat-=dt)<=0){b.lastSlam=g.time;g.rings.push({x:b.x,y:b.y,r:0});b.beat=b.second?3.8:.66;b.second=!b.second;}
-    for(const r of g.rings){r.r+=108*dt;if(!r.hit && Math.abs(distance(r,g)-r.r)<7){r.hit=true;hit(g);}}
+    // Aim the opening during wind-up, then hold it for both beats.
+    if(b.gap===undefined || (!b.second && b.beat<=.65 && !b.aimed)){
+      b.gap=Math.atan2(g.y-b.y,g.x-b.x);b.aimed=b.beat<=.65;
+    }
+    if((b.beat-=dt)<=0){b.lastSlam=g.time;g.rings.push({x:b.x,y:b.y,r:0,gap:b.gap});if(b.second)b.aimed=false;b.beat=b.second?3.8:.66;b.second=!b.second;}
+    for(const r of g.rings){r.r+=108*dt;if(!r.hit && !inRingGap(r,g) && Math.abs(distance(r,g)-r.r)<7){r.hit=true;hit(g);}}
     g.rings=g.rings.filter(r=>r.r<850);
   } else {
     const alive=g.enemies.filter(e=>e.hp>0), dead=g.enemies.length-alive.length;

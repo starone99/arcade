@@ -44,6 +44,13 @@ test('밤길 승급은 적 밀도와 보스 체력을 높인다',()=>{
   const g=game(),base=pacing(g);g.ascent=2;check(pacing(g).interval<base.interval);
   g.time=BOSS_TIME;step(g,dt);check(g.boss.maxHp===270);
 });
+test('돌진 없이 충격파 틈으로 통과, 바깥쪽은 피해',()=>{
+  for(const gap of [0,Math.PI]){
+    const g=game();g.phase='boss';g.boss={x:100,y:100,hp:220,beat:2,second:false};
+    g.x=300;g.y=100;g.rings=[{x:100,y:100,r:200,gap}];step(g,dt,{x:1});
+    check(g.hp===(gap===0?10:9) && g.rush<=0);
+  }
+});
 await artReady;
 test('부담이 큰 구간 뒤에는 출현 간격 증가',()=>{const g=game();g.time=34;const peak=pacing(g);g.time=45;check(pacing(g).interval>peak.interval);});
 test('난이도 선택 및 저체력 피격 후 회복 시간',()=>{const g=game();g.time=35;g.mode='hard';const hard=pacing(g);g.mode='gentle';check(pacing(g).cap<hard.cap);
