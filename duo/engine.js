@@ -1,0 +1,100 @@
+// Coordinates use a fixed arena so touch and keyboard share the same rules.
+export const W = 720, H = 500, BOSS_TIME = 600;
+export const walls = [{x:120,y:145,w:105,h:24},{x:495,y:330,w:105,h:24}];
+export const skills = ['먼지씨 궤도', '치즈냥 돌격', '푸들이의 응원'];
+const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+export function createGame(random = Math.random) {
+  return {random,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
+    level:1,xp:0,kills:0,skills:[0,0,0],enemies:[],shots:[],fx:[],rings:[],
+    spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
+}
+function move(p,dx,dy,r) {
+  const clear = (x,y) => !walls.some(w => x+r>w.x && x-r<w.x+w.w && y+r>w.y && y-r<w.y+w.h);
+  const x = Math.max(r,Math.min(W-r,p.x+dx)), y = Math.max(r,Math.min(H-r,p.y+dy));
+  if(clear(x,p.y)) p.x=x;
+  if(clear(p.x,y)) p.y=y;
+}
+export function upgrade(g,i) {
+  if(g.phase!=='choice' || !Number.isInteger(i) || i<0 || i>=skills.length) return;
+  g.skills[i]++; g.level++; g.hp=Math.min(10,g.hp+1); g.phase='wave';
+}
+function spawn(g) {
+  const side=Math.floor(g.random()*4), t=g.random(), tough=g.random()<g.time/1200;
+  g.enemies.push({x:side<2?side*(W-20)+10:t*W,y:side>=2?(side-2)*(H-20)+10:t*H,
+    hp:tough?5:2,speed:tough?24:32+g.random()*13,tough});
+}
+function hit(g) {
+  if(g.immune>0 || g.rush>0) return;
+  g.hp--; g.immune=1.2;
+  if(g.hp<=0) g.phase='lost';
+}
+export function step(g,dt,input={}) {
+  if(g.phase==='intro') {g.intro+=dt;if(g.intro>=3) g.phase='wave';return;}
+  if(g.phase==='ending') {g.ending+=dt;return;}
+  if(!['wave','boss'].includes(g.phase)) return;
+  g.time+=dt;
+  for(const k of ['dash','rush','immune','spawn','claw','ball','support']) g[k]-=dt;
+  let x=input.x||0,y=input.y||0,n=Math.hypot(x,y);
+  if(n && g.rush<=0){g.dx=x/n;g.dy=y/n;}
+  if(input.dash && g.dash<=0){g.rush=.22;g.dash=3;}
+  if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
+  else if(n) move(g,x/n*132*dt,y/n*132*dt,12);
+  if(g.phase==='wave' && g.time>=BOSS_TIME){
+    g.phase='boss';g.enemies=[];g.shots=[];g.boss={x:360,y:65,hp:95,beat:2,second:false};
+  }
+  if(g.phase==='wave' && g.spawn<=0){
+    if(g.enemies.length<100) spawn(g);
+    g.spawn=Math.max(.21,.85-g.time*.001);
+  }
+  const targets=g.boss?[g.boss]:g.enemies;
+  for(const e of targets){
+    const d=Math.max(1,distance(e,g)),speed=e.speed||23;
+    move(e,(g.x-e.x)/d*speed*dt,(g.y-e.y)/d*speed*dt,10);
+    if(d<23) hit(g);
+    if(g.rush>0 && d<37){
+      if(!e.rushed || g.time-e.rushed>.3){e.hp-=3;e.rushed=g.time;}
+    }
+  }
+  if(g.phase==='lost') return;
+  const nearest=targets.reduce((best,e)=>!best||distance(e,g)<distance(best,g)?e:best,null);
+  if(nearest && g.claw<=0 && distance(nearest,g)<63){
+    for(const e of targets) if(distance(e,g)<63)e.hp-=2;
+    g.fx.push({kind:'claw',x:g.x,y:g.y,t:.2});g.claw=.45;
+  }
+  if(nearest && g.ball<=0){g.shots.push({x:g.x,y:g.y,target:nearest,used:[],bounces:1+Math.floor(g.level/5)});g.ball=.92;}
+  for(const s of g.shots){
+    if(!targets.includes(s.target)||s.target.hp<=0) s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
+    if(!s.target){s.done=true;continue;}
+    const d=distance(s,s.target);
+    if(d<=350*dt+8){s.target.hp-=2;s.used.push(s.target);s.target=null;if(s.bounces--<=0)s.done=true;}
+    else {s.x+=(s.target.x-s.x)/d*350*dt;s.y+=(s.target.y-s.y)/d*350*dt;}
+  }
+  g.shots=g.shots.filter(s=>!s.done);
+  if(g.support<=0){
+    g.support=.65;
+    for(const e of targets) if(g.skills[0] && distance(e,g)<70)e.hp-=g.skills[0];
+    if(nearest && g.skills[1]) {
+      const a=Math.atan2(nearest.y-g.y,nearest.x-g.x),cx=Math.cos(a),cy=Math.sin(a);
+      g.fx.push({kind:'cat',x:g.x,y:g.y,a,t:.35});
+      for(const e of targets){const dx=e.x-g.x,dy=e.y-g.y;
+        if(dx*cx+dy*cy>=0 && Math.abs(dx*cy-dy*cx)<18)e.hp-=g.skills[1];}
+    }
+    if(g.skills[2] && Math.floor(g.time/8)!==g.healBeat){
+      g.healBeat=Math.floor(g.time/8);g.hp=Math.min(10,g.hp+g.skills[2]);
+      g.fx.push({kind:'heal',x:g.x,y:g.y,t:.55});
+    }
+  }
+  g.fx=g.fx.filter(f=>(f.t-=dt)>0);
+  if(g.boss){
+    const b=g.boss;
+    if(b.hp<=0){g.phase='ending';g.rings=[];return;}
+    if((b.beat-=dt)<=0){g.rings.push({x:b.x,y:b.y,r:0});b.beat=b.second?3.8:.66;b.second=!b.second;}
+    for(const r of g.rings){r.r+=108*dt;if(!r.hit && Math.abs(distance(r,g)-r.r)<7){r.hit=true;hit(g);}}
+    g.rings=g.rings.filter(r=>r.r<850);
+  } else {
+    const alive=g.enemies.filter(e=>e.hp>0), dead=g.enemies.length-alive.length;
+    g.kills+=dead;g.xp+=dead;g.enemies=alive;
+    const cost=4+g.level*3;
+    if(g.xp>=cost){g.xp-=cost;g.phase='choice';}
+  }
+}

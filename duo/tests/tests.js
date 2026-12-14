@@ -1,0 +1,30 @@
+import {createGame,step,upgrade,BOSS_TIME,walls} from '../engine.js';
+import {paint} from '../art.js';
+const out=document.querySelector('#results'), failures=[];
+function check(condition){if(!condition)throw Error('예상과 다른 결과');}
+function test(name,fn){try{fn();out.textContent+='PASS '+name+'\n';}catch(e){failures.push(name);out.textContent+='FAIL '+name+' '+e+'\n';}}
+const dt=1/60;
+function game(){const g=createGame(()=>.5);g.phase='wave';g.spawn=100;return g;}
+function run(g,n,input){for(let i=0;i<n;i++)step(g,dt,input);}
+function enemy(g,offset,hp){const e={x:g.x+offset,y:g.y,hp,speed:1};g.enemies.push(e);return e;}
+test('실루엣 연출 후 웨이브 시작',()=>{const g=createGame();run(g,179);check(g.phase==='intro');run(g,3);check(g.phase==='wave');});
+test('붉은 벽 충돌과 돌진 재사용 대기',()=>{const g=game();g.x=walls[0].x-13;g.y=150;run(g,24,{x:1,dash:true});check(g.x<=walls[0].x-12&&g.dash>2&&g.rush<=0);});
+test('근접 공격 및 공의 연쇄 타격',()=>{const g=game(),a=enemy(g,10,4),b=enemy(g,100,2);run(g,50);check(a.hp<=0&&b.hp<=0&&g.kills===2);});
+test('경험치 선택 중 시간 정지 및 중복 선택 방지',()=>{const g=game();g.xp=6;enemy(g,10,2);step(g,dt);const t=g.time;run(g,90);check(g.phase==='choice'&&g.time===t);
+  upgrade(g,10);check(g.phase==='choice');upgrade(g,2);upgrade(g,2);check(g.phase==='wave'&&g.level===2&&g.skills[2]===1);});
+for(let i=0;i<3;i++)test('지원기 '+(i+1),()=>{const g=game();g.skills[i]=1;g.hp=5;g.claw=g.ball=5;const e=enemy(g,40,5);step(g,dt);check(i===2?g.hp===6:e.hp===4);});
+test('접촉 무적과 패배 후 정지',()=>{const g=game();g.hp=2;g.claw=g.ball=100;enemy(g,1,100);run(g,50);check(g.hp===1);run(g,50);check(g.phase==='lost');const t=g.time;run(g,30);check(g.time===t);});
+test('10분 보스 등장, 두 번의 충격파, 승리 후 엔딩',()=>{const g=game();g.time=BOSS_TIME-2*dt;enemy(g,200,3);step(g,dt);check(g.phase==='wave');run(g,2);check(g.phase==='boss'&&!g.enemies.length);
+  run(g,170);check(g.rings.length===2);g.boss.hp=1;g.x=g.boss.x;g.y=g.boss.y;g.claw=0;step(g,dt);run(g,200);check(g.phase==='ending'&&g.ending>3);});
+test('모든 화면 캔버스 렌더링',()=>{const ctx=document.createElement('canvas').getContext('2d'),g=game();paint(ctx,g,true);for(const phase of ['wave','intro','boss','ending']){g.phase=phase;g.boss={x:80,y:50,hp:95,beat:1};g.ending=4;paint(ctx,g);}});
+const frame=document.createElement('iframe');
+frame.title='실제 게임 화면';
+const loaded=new Promise(resolve=>frame.onload=resolve);frame.src='../';document.body.append(frame);await loaded;
+test('실제 화면의 시작·일시정지·재개 버튼',()=>{
+  const doc=frame.contentDocument;
+  doc.querySelector('#start').click();check(doc.querySelector('#panel').hidden);
+  doc.querySelector('#pause').click();check(doc.querySelector('#panel h2').textContent==='잠시 쉬는 중');
+  doc.querySelector('#choices button').click();check(doc.querySelector('#panel').hidden);
+});
+frame.remove();
+document.body.dataset.result=failures.length?'failed':'passed';

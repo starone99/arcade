@@ -1,0 +1,19 @@
+name: Duo browser regression
+on:
+  push:
+    paths: ['duo/**', '.github/workflows/duo-tests.yml']
+  pull_request:
+    paths: ['duo/**', '.github/workflows/duo-tests.yml']
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run browser suite
+        run: |
+          python3 -m http.server 8741 --bind 127.0.0.1 >/tmp/duo-server.log 2>&1 &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8741/duo/ >/dev/null
+          google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8741/duo/tests/ > /tmp/duo-results.html
+          cat /tmp/duo-results.html
+          grep -q 'data-result="passed"' /tmp/duo-results.html
