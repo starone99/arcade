@@ -41,10 +41,15 @@ def check_controls(browser, width, height):
     touch("touchMove", [finger])
     assert page.locator("#stick").is_visible()
     page.wait_for_function("window.runFrames.every(frames => frames.size===2)")
-    dash = page.locator("#dash").bounding_box()
-    touch("touchStart", [finger, {"x": dash["x"] + 24, "y": dash["y"] + 24, "id": 2}])
-    page.wait_for_function("document.querySelector('#dash').disabled")
+    field = page.locator("canvas").bounding_box()
+    target = {"x": field["x"] + field["width"]*.76, "y":field["y"] + field["height"]*.35, "id":2}
+    touch("touchStart", [finger,target])
     touch("touchEnd", [])
+    page.wait_for_function("document.querySelector('#dash').textContent.includes('부르기')")
+    dash = page.locator("#dash").bounding_box()
+    touch("touchStart", [{"x": dash["x"] + 24, "y": dash["y"] + 24, "id": 2}])
+    touch("touchEnd", [])
+    page.wait_for_function("document.querySelector('#dash').disabled")
     page.locator("#pause").tap()
     assert page.locator("#panel p").inner_text() == "매듭 리본"
     page.get_by_text("계속하기").tap()

@@ -1,14 +1,20 @@
 // Coordinates use a fixed arena so touch and keyboard share the same rules.
 export const W = 720, H = 500, BOSS_TIME = 600;
-export const walls = [{x:120,y:145,w:105,h:24},{x:495,y:330,w:105,h:24}];
+export const arena={left:-920,right:1640,top:-650,bottom:1150};
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+export function camera(g){
+  const scale=.84,w=W/scale,h=H/scale;
+  return {scale,x:clamp(g.x-w/2,arena.left,arena.right-w),y:clamp(g.y-h/2,arena.top,arena.bottom-h)};
+}
+export const walls = [{x:-140,y:85,w:105,h:24},{x:840,y:480,w:105,h:24}];
 export const skills = ['먼지씨 궤도', '치즈냥 돌격', '푸들이의 응원'];
 export const relics=[
-  ['매듭 리본','돌진 대기시간이 3초에서 2초로 줄어든다.'],
+  ['매듭 리본','다시 공을 던질 때까지 1초 덜 기다린다.'],
   ['별 테니스공','공이 한 번 더 튕긴다.'],
   ['고양이 방울','지원 공격의 발동 간격이 짧아진다.'],
   ['달빛 발톱','근접 공격 범위가 20 늘어난다.'],
   ['보온 물병','레벨업할 때 체력을 1 더 회복한다.'],
-  ['용기의 배지','합동 돌진 피해가 3에서 6으로 오른다.']
+  ['용기의 배지','리트리버의 귀환 피해가 6에서 10으로 오른다.']
 ];
 export function draftRelics(g){
   const pool=relics.map((_,i)=>i).filter(i=>!g.relics.includes(i));
@@ -34,14 +40,46 @@ export function pacing(g){
 }
 export function createGame(random = Math.random,mode='normal',ascent=0) {
   return {random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
-    relics:[],offers:[],level:1,xp:0,kills:0,skills:[0,0,0],enemies:[],shots:[],fx:[],rings:[],
+    dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],offers:[],level:1,xp:0,kills:0,skills:[0,0,0],enemies:[],shots:[],fx:[],rings:[],
     rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:90,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
 function move(p,dx,dy,r) {
   const clear = (x,y) => !walls.some(w => x+r>w.x && x-r<w.x+w.w && y+r>w.y && y-r<w.y+w.h);
-  const x = Math.max(r,Math.min(W-r,p.x+dx)), y = Math.max(r,Math.min(H-r,p.y+dy));
+  const x = clamp(p.x+dx,arena.left+r,arena.right-r), y = clamp(p.y+dy,arena.top+r,arena.bottom-r);
   if(clear(x,p.y)) p.x=x;
   if(clear(p.x,y)) p.y=y;
+}
+export function commandDog(g,point){
+  if(!['wave','boss'].includes(g.phase))return;
+  const d=g.dog;
+  if(d.state==='out'||d.state==='wait'){
+    d.state='back';d.hits.clear();return;
+  }
+  if(d.state!=='follow'||d.cool>0)return;
+  const dest=point||{x:g.x+g.dx*230,y:g.y+g.dy*230};
+  d.tx=clamp(dest.x,arena.left+14,arena.right-14);
+  d.ty=clamp(dest.y,arena.top+14,arena.bottom-14);
+  d.thrownAt=g.time;d.fromX=g.x;d.fromY=g.y;d.state='out';
+}
+function advanceDog(g,dt,targets){
+  const d=g.dog;
+  d.cool=Math.max(0,d.cool-dt);
+  if(d.state==='wait')return;
+  const back=d.state==='back',follow=d.state==='follow';
+  const x=follow?g.x-26:back?g.x:d.tx,y=follow?g.y-7:back?g.y:d.ty;
+  const dx=x-d.x,dy=y-d.y,len=Math.hypot(dx,dy),speed=back?560:follow?235:350;
+  const fraction=len?Math.min(1,speed*dt/len):1;
+  if(Math.abs(dx)>1)d.dir=Math.sign(dx);
+  d.x+=dx*fraction;d.y+=dy*fraction;
+  if(back){
+    for(const e of targets)if(distance(e,d)<30 && !d.hits.has(e)){
+      e.hp-=g.relics.includes(5)?10:6;d.hits.add(e);impact(g,e);
+    }
+  }
+  if(fraction===1&&!follow){
+    d.state=back?'follow':'wait';
+    if(back){d.cool=g.relics.includes(0)?2:3;d.hits.clear();}
+  }
 }
 export function upgrade(g,i) {
   if(g.phase!=='choice' || !Number.isInteger(i) || i<0 || i>=skills.length) return;
@@ -52,7 +90,10 @@ function spawn(g) {
   const side=Math.floor(g.random()*4), t=g.random(), tough=g.random()<g.time/1200;
   const e={x:side<2?side*(W-20)+10:t*W,y:side>=2?(side-2)*(H-20)+10:t*H,
     hp:(tough?6:2)+Math.floor(g.time/135)*(tough?3:1),speed:(tough?34:38+g.random()*18)*(1+.45*g.time/BOSS_TIME),tough};
-  if(distance(e,g)<95){e.x=W-e.x;e.y=H-e.y;}
+  const view=camera(g),width=W/view.scale,height=H/view.scale;
+  e.x=clamp(view.x+(side<2?side*width:t*width),arena.left+10,arena.right-10);
+  e.y=clamp(view.y+(side>=2?(side-2)*height:t*height),arena.top+10,arena.bottom-10);
+  if(distance(e,g)<95){e.x=view.x+width/2;e.y=view.y+height/2;}
   g.enemies.push(e);
 }
 function notice(g,text){
@@ -95,7 +136,7 @@ export function step(g,dt,input={}) {
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
   else if(n) move(g,x/n*132*dt,y/n*132*dt,12);
   if(g.phase==='wave' && g.time>=BOSS_TIME){
-    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];g.boss={x:360,y:65,hp:220+25*g.ascent,maxHp:220+25*g.ascent,beat:2,second:false};
+    g.hp=Math.min(10,g.hp+3);g.phase='boss';g.star=null;g.enemies=[];g.shots=[];g.boss={x:g.x,y:g.y+(g.y-arena.top>190?-180:180),hp:220+25*g.ascent,maxHp:220+25*g.ascent,beat:2,second:false};
   }
   if(g.phase==='wave' && g.spawn<=0){
     const wave=pacing(g);
@@ -115,6 +156,7 @@ export function step(g,dt,input={}) {
     if(g.phase==='lost')return;
   }
   const targets=g.boss?[g.boss]:g.enemies;
+  advanceDog(g,dt,targets);
   for(const e of targets){
     const d=Math.max(1,distance(e,g)),speed=e.speed||23;
     move(e,(g.x-e.x)/d*speed*dt,(g.y-e.y)/d*speed*dt,10);
@@ -131,7 +173,7 @@ export function step(g,dt,input={}) {
     g.clawAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);
     g.fx.push({kind:'claw',x:g.x,y:g.y,a:g.clawAngle,t:.2});g.claw=.45;
   }
-  if(nearest && g.ball<=0){g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.x,y:g.y,target:nearest,used:[],bounces:1+Number(g.relics.includes(1))+Math.floor(g.level/5)});g.ball=.92;}
+  if(nearest && g.ball<=0 && g.dog.state==='follow'){g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.dog.x,y:g.dog.y,target:nearest,used:[],bounces:1+Number(g.relics.includes(1))+Math.floor(g.level/5)});g.ball=.92;}
   for(const s of g.shots){
     if(!targets.includes(s.target)||s.target.hp<=0) s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
     if(!s.target){s.done=true;continue;}

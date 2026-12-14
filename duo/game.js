@@ -1,9 +1,9 @@
-import {createGame,step,upgrade,skills,levelCost,relics,takeRelic} from './engine.js?v=wind1';
-import {paint,artReady} from './art.js?v=wind1';
+import {createGame,step,upgrade,skills,levelCost,relics,takeRelic,commandDog,camera,W,H} from './engine.js?v=fetch1';
+import {paint,artReady} from './art.js?v=fetch1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
-$('hint').textContent=touchUI?'여기를 드래그해 이동':'WASD · 방향키 이동';
+$('hint').textContent=touchUI?'드래그로 이동 · 전장을 탭해 공 보내기':'WASD 이동 · 클릭으로 공 보내기 · Space로 부르기';
 const keys=new Set(), descriptions=['주위를 맴돌며 근접 피해','일직선으로 뛰어들어 관통','강화할수록 자주 회복'];
 const collectionKey='arcade.duo.relics.v1';
 let collection=[];
@@ -52,8 +52,9 @@ function start(kit=openingKit,ascent=openingAscent){
 function sync(){
   const state=title?'title':paused?'pause':g.phase==='ending'&&g.ending>=3?'reveal':g.phase;
   $('pause').hidden=title||!['intro','wave','boss'].includes(g.phase);
-  $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||g.dash>.14;
-  $('dash').textContent=g.dash>0?'돌진 · '+g.dash.toFixed(1)+'초':(touchUI?'합동 돌진':'합동 돌진 · Space');
+  const dog=g.dog;
+  $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||dog.cool>0||dog.state==='back';
+  $('dash').textContent=dog.cool>0?'준비 '+dog.cool.toFixed(1)+'초':dog.state==='back'?'돌아오는 중':dog.state==='follow'?'앞으로 보내기':'휘파람 · 부르기';
   const t=Math.min(600,Math.floor(g.time));
   $('hud').textContent=title?'멍멍 생존단':Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'　♥ '+g.hp+'　Lv.'+g.level;
   $('meters').hidden=title;$('health').value=g.hp;$('xp').max=levelCost(g.level);$('xp').value=g.xp;
@@ -97,14 +98,15 @@ artReady.then(()=>{startButton.disabled=false;}).catch(()=>{
   startButton.onclick=()=>location.reload();
 });
 $('pause').onclick=()=>{paused=!paused;sync();};
-$('dash').onpointerdown=e=>{e.preventDefault();dash=true;};
-$('dash').onclick=()=>{dash=true;};
+$('dash').onpointerdown=e=>{e.preventDefault();if(!paused)commandDog(g);};
+$('dash').onclick=e=>{if(e.detail===0&&!paused)commandDog(g);};
 window.addEventListener('keydown',e=>{
   if(title)return;
   if(e.code==='Escape' && ['intro','wave','boss'].includes(g.phase)){if(!e.repeat)$('pause').click();return;}
   if(paused||!['wave','boss'].includes(g.phase))return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  keys.add(e.code);if(e.code==='Space'&&!e.repeat)dash=true;
+  keys.add(e.code);if(e.code==='Space'&&!e.repeat)commandDog(g);
+  if(e.code.startsWith('Shift')&&!e.repeat)dash=true;
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 for(const surface of [canvas,$('pad')]){
@@ -123,6 +125,22 @@ for(const surface of [canvas,$('pad')]){
   };
   surface.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;$('stick').hidden=true;}};
 }
+const taps=new Map();
+function fieldCommand(e){
+  const rect=canvas.getBoundingClientRect(),view=camera(g);
+  commandDog(g,{x:view.x+(e.clientX-rect.left)*W/rect.width/view.scale,
+                y:view.y+(e.clientY-rect.top)*H/rect.height/view.scale});
+}
+canvas.addEventListener('pointerdown',e=>{
+  if(paused)return;
+  if(drag && drag.id!==e.pointerId){fieldCommand(e);return;}
+  taps.set(e.pointerId,{x:e.clientX,y:e.clientY});
+});
+canvas.addEventListener('pointercancel',e=>taps.delete(e.pointerId));
+canvas.addEventListener('pointerup',e=>{
+  const start=taps.get(e.pointerId);taps.delete(e.pointerId);
+  if(start&&!paused&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7)fieldCommand(e);
+});
 function suspend(){clearInput();if(!title&&['intro','wave','boss'].includes(g.phase)){paused=true;sync();}}
 window.addEventListener('blur',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
 function frame(now){

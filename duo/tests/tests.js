@@ -1,4 +1,4 @@
-import {createGame,step,upgrade,takeRelic,pacing,BOSS_TIME,walls} from '../engine.js';
+import {createGame,step,upgrade,takeRelic,commandDog,camera,arena,pacing,BOSS_TIME,walls} from '../engine.js';
 import {paint,artReady,bossFrame} from '../art.js';
 const out=document.querySelector('#results'), failures=[];
 function check(condition){if(!condition)throw Error('예상과 다른 결과');}
@@ -8,7 +8,7 @@ function game(){const g=createGame(()=>.5);g.phase='wave';g.spawn=100;return g;}
 function run(g,n,input){for(let i=0;i<n;i++)step(g,dt,input);}
 function enemy(g,offset,hp){const e={x:g.x+offset,y:g.y,hp,speed:1};g.enemies.push(e);return e;}
 test('실루엣 연출 후 웨이브 시작',()=>{const g=createGame();run(g,179);check(g.phase==='intro');run(g,3);check(g.phase==='wave');});
-test('붉은 벽 충돌과 돌진 재사용 대기',()=>{const g=game();g.x=walls[0].x-13;g.y=150;run(g,24,{x:1,dash:true});check(g.x<=walls[0].x-12&&g.dash>2&&g.rush<=0);});
+test('붉은 벽 충돌과 돌진 재사용 대기',()=>{const g=game();g.x=walls[0].x-13;g.y=walls[0].y+8;run(g,24,{x:1,dash:true});check(g.x<=walls[0].x-12&&g.dash>2&&g.rush<=0);});
 test('근접 공격 및 공의 연쇄 타격',()=>{const g=game(),a=enemy(g,10,4),b=enemy(g,100,2);run(g,50);check(a.hp<=0&&b.hp<=0&&g.kills===2);});
 test('경험치 선택 중 시간 정지 및 중복 선택 방지',()=>{const g=game();g.xp=6;enemy(g,10,2);step(g,dt);const t=g.time;run(g,90);check(g.phase==='choice'&&g.time===t);
   upgrade(g,10);check(g.phase==='choice');upgrade(g,2);upgrade(g,2);check(g.phase==='wave'&&g.level===2&&g.skills[2]===1);});
@@ -50,6 +50,15 @@ test('돌진 없이 충격파 틈으로 통과, 바깥쪽은 피해',()=>{
     g.x=300;g.y=100;g.rings=[{x:100,y:100,r:200,gap}];step(g,dt,{x:1});
     check(g.hp===(gap===0?10:9) && g.rush<=0);
   }
+});
+test('공 위치에서 대기한 리트리버가 이동한 몰티즈에게 귀환하며 적마다 한 번 타격',()=>{
+  const g=game();g.claw=g.ball=100;commandDog(g,{x:560,y:260});run(g,90);check(g.dog.state==='wait'&&g.dog.x===560);
+  run(g,30,{y:1});const e=enemy(g,100,20);e.y=(g.y+g.dog.y)/2;
+  commandDog(g);run(g,65);check(g.dog.state==='follow'&&e.hp===14&&g.x===360&&g.dog.cool>0);
+});
+test('이전 경계를 지나 이동하고 카메라가 세계 경계에서 멈춘다',()=>{
+  const g=game();run(g,300,{x:1});check(g.x>990&&camera(g).x>0);
+  run(g,600,{x:1});check(g.x===arena.right-12&&Math.abs(camera(g).x+720/camera(g).scale-arena.right)<.001);
 });
 await artReady;
 test('부담이 큰 구간 뒤에는 출현 간격 증가',()=>{const g=game();g.time=34;const peak=pacing(g);g.time=45;check(pacing(g).interval>peak.interval);});
