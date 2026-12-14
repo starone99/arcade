@@ -2,6 +2,26 @@
 export const W = 720, H = 500, BOSS_TIME = 600;
 export const walls = [{x:120,y:145,w:105,h:24},{x:495,y:330,w:105,h:24}];
 export const skills = ['먼지씨 궤도', '치즈냥 돌격', '푸들이의 응원'];
+export const relics=[
+  ['매듭 리본','돌진 대기시간이 3초에서 2초로 줄어든다.'],
+  ['별 테니스공','공이 한 번 더 튕긴다.'],
+  ['고양이 방울','지원 공격의 발동 간격이 짧아진다.'],
+  ['달빛 발톱','근접 공격 범위가 20 늘어난다.'],
+  ['보온 물병','레벨업할 때 체력을 1 더 회복한다.'],
+  ['용기의 배지','합동 돌진 피해가 3에서 6으로 오른다.']
+];
+export function draftRelics(g){
+  const pool=relics.map((_,i)=>i).filter(i=>!g.relics.includes(i));
+  g.offers=[];
+  while(pool.length && g.offers.length<3){
+    g.offers.push(pool.splice(Math.floor(g.random()*pool.length),1)[0]);
+  }
+  if(g.offers.length)g.phase='treasure';
+}
+export function takeRelic(g,id){
+  if(g.phase!=='treasure'||!g.offers.includes(id))return;
+  g.relics.push(id);g.offers=[];g.phase='wave';
+}
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const modes={gentle:.60,normal:1.03,hard:1.22};
 export const levelCost=level=>7+Math.round(1.6*(level-1)**1.7);
@@ -14,7 +34,7 @@ export function pacing(g){
 }
 export function createGame(random = Math.random,mode='normal') {
   return {random,mode,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
-    level:1,xp:0,kills:0,skills:[0,0,0],enemies:[],shots:[],fx:[],rings:[],
+    relics:[],offers:[],level:1,xp:0,kills:0,skills:[0,0,0],enemies:[],shots:[],fx:[],rings:[],
     spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
 function move(p,dx,dy,r) {
@@ -25,7 +45,8 @@ function move(p,dx,dy,r) {
 }
 export function upgrade(g,i) {
   if(g.phase!=='choice' || !Number.isInteger(i) || i<0 || i>=skills.length) return;
-  g.skills[i]++; g.level++; g.hp=Math.min(10,g.hp+1); g.phase='wave';
+  g.skills[i]++; g.level++; g.hp=Math.min(10,g.hp+(g.relics.includes(4)?2:1)); g.phase='wave';
+  if(g.level%3===0)draftRelics(g);
 }
 function spawn(g) {
   const side=Math.floor(g.random()*4), t=g.random(), tough=g.random()<g.time/1200;
@@ -48,7 +69,7 @@ export function step(g,dt,input={}) {
   let x=input.x||0,y=input.y||0,n=Math.hypot(x,y);
   g.moving=Boolean(n || g.rush>0);
   if(n && g.rush<=0){g.dx=x/n;g.dy=y/n;}
-  if(input.dash && g.dash<=0){g.rush=.22;g.dash=3;}
+  if(input.dash && g.dash<=0){g.rush=.22;g.dash=g.relics.includes(0)?2:3;}
   if(g.rush>0) move(g,g.dx*480*dt,g.dy*480*dt,12);
   else if(n) move(g,x/n*132*dt,y/n*132*dt,12);
   if(g.phase==='wave' && g.time>=BOSS_TIME){
@@ -65,17 +86,18 @@ export function step(g,dt,input={}) {
     move(e,(g.x-e.x)/d*speed*dt,(g.y-e.y)/d*speed*dt,10);
     if(d<23) hit(g);
     if(g.rush>0 && d<37){
-      if(!e.rushed || g.time-e.rushed>.3){e.hp-=3;e.rushed=g.time;}
+      if(!e.rushed || g.time-e.rushed>.3){e.hp-=g.relics.includes(5)?6:3;e.rushed=g.time;}
     }
   }
   if(g.phase==='lost') return;
   const nearest=targets.reduce((best,e)=>!best||distance(e,g)<distance(best,g)?e:best,null);
-  if(nearest && g.claw<=0 && distance(nearest,g)<63){
-    for(const e of targets) if(distance(e,g)<63)e.hp-=2;
+  const reach=g.relics.includes(3)?83:63;
+  if(nearest && g.claw<=0 && distance(nearest,g)<reach){
+    for(const e of targets) if(distance(e,g)<reach)e.hp-=2;
     g.clawAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);
     g.fx.push({kind:'claw',x:g.x,y:g.y,a:g.clawAngle,t:.2});g.claw=.45;
   }
-  if(nearest && g.ball<=0){g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.x,y:g.y,target:nearest,used:[],bounces:1+Math.floor(g.level/5)});g.ball=.92;}
+  if(nearest && g.ball<=0){g.ballAngle=Math.atan2(nearest.y-g.y,nearest.x-g.x);g.shots.push({x:g.x,y:g.y,target:nearest,used:[],bounces:1+Number(g.relics.includes(1))+Math.floor(g.level/5)});g.ball=.92;}
   for(const s of g.shots){
     if(!targets.includes(s.target)||s.target.hp<=0) s.target=targets.find(e=>e.hp>0&&!s.used.includes(e));
     if(!s.target){s.done=true;continue;}
@@ -85,7 +107,7 @@ export function step(g,dt,input={}) {
   }
   g.shots=g.shots.filter(s=>!s.done);
   if(g.support<=0){
-    g.support=.65;
+    g.support=g.relics.includes(2)?.48:.65;
     for(const e of targets) if(g.skills[0] && distance(e,g)<70)e.hp-=Math.sqrt(g.skills[0]);
     if(nearest && g.skills[1]) {
       const a=Math.atan2(nearest.y-g.y,nearest.x-g.x),cx=Math.cos(a),cy=Math.sin(a);

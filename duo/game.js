@@ -1,10 +1,30 @@
-import {createGame,step,upgrade,skills,levelCost} from './engine.js?v=motion1';
+import {createGame,step,upgrade,skills,levelCost,relics,takeRelic} from './engine.js?v=relic1';
 import {paint,artReady} from './art.js?v=motion1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
 $('hint').textContent=touchUI?'여기를 드래그해 이동':'WASD · 방향키 이동';
 const keys=new Set(), descriptions=['주위를 맴돌며 근접 피해','일직선으로 뛰어들어 관통','강화할수록 자주 회복'];
+const collectionKey='arcade.duo.relics.v1';
+let collection=[];
+try{
+  const saved=JSON.parse(localStorage.getItem(collectionKey));
+  if(Array.isArray(saved))collection=[...new Set(saved)].filter(i=>Number.isInteger(i)&&i>=0&&i<relics.length);
+}catch{}
+function remember(id){
+  if(collection.includes(id))return;
+  collection.push(id);
+  try{localStorage.setItem(collectionKey,JSON.stringify(collection));}catch{}
+}
+function starterMenu(){
+  const select=document.createElement('select');
+  select.setAttribute('aria-label','시작 기념품');
+  select.add(new Option('빈손으로 출발',''));
+  for(const id of collection) select.add(new Option(relics[id][0],String(id)));
+  return select;
+}
+const openingKit=starterMenu();
+if(collection.length)$('start').before(openingKit);
 function thump(volume){
   if(!audio)return;
   const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
@@ -13,8 +33,9 @@ function thump(volume){
   osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.17);
 }
 function clearInput(){keys.clear();drag=null;dash=false;$('stick').hidden=true;}
-function start(){
-  g=createGame(Math.random,$('mode')?.value||g.mode);title=false;paused=false;carry=0;clearInput();
+function start(kit=openingKit){
+  g=createGame(Math.random,$('mode')?.value||g.mode);if(kit.value && collection.includes(Number(kit.value)))g.relics.push(Number(kit.value));
+  title=false;paused=false;carry=0;clearInput();
   try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}
   sync();
 }
@@ -28,22 +49,32 @@ function sync(){
   $('meters').hidden=title;$('health').value=g.hp;$('xp').max=levelCost(g.level);$('xp').value=g.xp;
   if(state===screen)return;
   screen=state;clearInput();const panel=$('panel');
-  panel.className='panel';panel.hidden=!['choice','lost','pause','reveal'].includes(state);
+  panel.className='panel';panel.hidden=!['choice','treasure','lost','pause','reveal'].includes(state);
   if(panel.hidden)return;
   panel.replaceChildren();const h=document.createElement('h2'),p=document.createElement('p'),buttons=document.createElement('div');
   buttons.id='choices';panel.append(h,p,buttons);
   function button(label,action){const b=document.createElement('button');b.textContent=label;b.onclick=action;buttons.append(b);}
   if(state==='choice'){h.textContent='함께할 친구를 골라줘';skills.forEach((s,i)=>button(s+' +1 · '+descriptions[i],()=>{upgrade(g,i);sync();}));}
-  if(state==='pause'){h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();});}
-  if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치';button('다시 도전',start);}
+  if(state==='treasure'){
+    h.textContent='산책길 보물 상자';
+    p.textContent='하나를 골라 이번 판에 장착해. 발견한 기념품은 다음 판에도 하나 가져갈 수 있어.';
+    for(const id of g.offers)button(relics[id][0]+' · '+relics[id][1],()=>{takeRelic(g,id);remember(id);sync();});
+  }
+  if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();});}
+  if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치';}
   if(state==='reveal'){
     panel.style.background='linear-gradient(transparent 45%,#102526ee)';panel.style.alignContent='end';panel.style.color='white';panel.style.paddingBottom='3%';
-    h.textContent='“나 이제 일어나도 돼?”';p.textContent='“잠깐. 리트리버도 보스 하고 싶대.”';button('다시 놀기',start);
+    h.textContent='“나 이제 일어나도 돼?”';p.textContent='“잠깐. 리트리버도 보스 하고 싶대.”';
   }else panel.removeAttribute('style');
+  if(state==='lost'||state==='reveal'){
+    const kit=starterMenu();
+    if(collection.length){p.append(document.createElement('br'),'기념품 도감 '+collection.length+' / '+relics.length+'　');buttons.append(kit);}
+    button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit));
+  }
   buttons.firstChild?.focus({preventScroll:true});
 }
 const startButton=$('start');
-startButton.onclick=start;
+startButton.onclick=()=>start();
 artReady.then(()=>{startButton.disabled=false;}).catch(()=>{
   startButton.textContent='그림 다시 불러오기';
   startButton.disabled=false;

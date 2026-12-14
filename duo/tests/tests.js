@@ -1,4 +1,4 @@
-import {createGame,step,upgrade,pacing,BOSS_TIME,walls} from '../engine.js';
+import {createGame,step,upgrade,takeRelic,pacing,BOSS_TIME,walls} from '../engine.js';
 import {paint,artReady,bossFrame} from '../art.js';
 const out=document.querySelector('#results'), failures=[];
 function check(condition){if(!condition)throw Error('예상과 다른 결과');}
@@ -19,6 +19,12 @@ test('10분 보스 등장, 두 번의 충격파, 승리 후 엔딩',()=>{const g
 test('오구의 예고·착지·회복·패배 프레임',()=>{
   check(bossFrame(.4,1,false)===1 && bossFrame(.6,.05,false)===2);
   check(bossFrame(2,.3,false)===0 && bossFrame(2,.1,true)===3);
+});
+test('보물 선택 중 정지, 중복 방지, 돌진 기념품 효과',()=>{
+  const g=game();g.random=()=>0;g.level=2;g.phase='choice';upgrade(g,0);
+  check(g.phase==='treasure' && new Set(g.offers).size===3);const t=g.time;run(g,30);check(t===g.time);
+  takeRelic(g,5);check(g.phase==='treasure');takeRelic(g,0);takeRelic(g,0);check(g.relics.length===1);
+  step(g,dt,{dash:true});check(g.dash===2);g.phase='choice';g.level=5;upgrade(g,1);check(!g.offers.includes(0));
 });
 await artReady;
 test('부담이 큰 구간 뒤에는 출현 간격 증가',()=>{const g=game();g.time=34;const peak=pacing(g);g.time=45;check(pacing(g).interval>peak.interval);});

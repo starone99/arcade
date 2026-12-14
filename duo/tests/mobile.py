@@ -21,7 +21,11 @@ def check_controls(browser, width, height):
         }
         return result;
       };""")
+    page.add_init_script("""localStorage.setItem('arcade.duo.relics.v1','[0,0,99]');""")
     page.goto(URL)
+    kit = page.get_by_label("시작 기념품")
+    assert kit.locator("option").count() == 2
+    kit.select_option("0")
     page.locator("#start").tap()
     page.wait_for_function("!document.querySelector('#dash').disabled")
     page.wait_for_function("window.drawnDogs.size === 2")
@@ -42,6 +46,7 @@ def check_controls(browser, width, height):
     page.wait_for_function("document.querySelector('#dash').disabled")
     touch("touchEnd", [])
     page.locator("#pause").tap()
+    assert page.locator("#panel p").inner_text() == "매듭 리본"
     page.get_by_text("계속하기").tap()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
