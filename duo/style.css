@@ -78,3 +78,5 @@ main:has(.panel:not([hidden])) footer{visibility:hidden}
  main{position:relative}header{padding-right:51%}#mission:not([hidden]){position:absolute;right:4px;top:9px;width:48%}
  footer{position:absolute;bottom:0;left:0;right:0;z-index:1}#pad{background:#fff8debf}
 }
+.coverCopy .fanCredit{grid-column:1/-1;font-size:15px;font-weight:700;color:#fff8df;background:#172e48;padding:3px 9px;border-radius:6px}
+.coverCopy:has(.fanCredit) h1{grid-column:1/-1}
