@@ -100,7 +100,7 @@ export function pacing(g){
 export function createGame(random = Math.random,mode='normal',ascent=0,stamps=0,role=0) {
   return {role,blast:0,pulse:false,seals:0,hunt:0,trail:0,keeper:null,recallBonus:0,rank:rankFor(stamps),random,mode,ascent,starHits:0,relief:0,moving:false,phase:'intro',intro:0,time:0,x:360,y:260,dx:1,dy:0,hp:10,
     dog:{x:336,y:252,state:'follow',cool:0,dir:1,hits:new Set()},relics:[],offers:[],level:1,xp:0,kills:0,hand:[],skills:[0,0,0,0,0,0],enemies:[],shots:[],fx:[],rings:[],
-    rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:90,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
+    rescued:false,perfect:0,dashBuffer:0,noticeUntil:0,nextStar:12,star:null,impactAt:-1,spawn:0,claw:0,ball:0,dash:0,rush:0,immune:0,support:0,boss:null,ending:0};
 }
 function clearOfWalls(x,y,r){
   return !walls.some(w=>x+r>w.x && x-r<w.x+w.w && y+r>w.y && y-r<w.y+w.h);
@@ -241,9 +241,9 @@ export function step(g,dt,input={}) {
     if(g.enemies.length<wave.cap)spawn(g);
     g.spawn=wave.interval;
   }
-  if(g.phase==='wave' && g.time>=g.nextStar){
+  if(g.phase==='wave' && !g.star && g.time>=g.nextStar){
     g.star={x:g.x,y:g.y,at:g.time+1.15};
-    g.nextStar=g.time+(g.mode==='gentle'?19:g.mode==='hard'?9:13);
+    g.nextStar=g.time+(g.mode==='gentle'?14:g.mode==='hard'?7:9)-Math.min(4,g.starHits);
   }
   if(g.star && g.time>=g.star.at){
     const star=g.star;g.star=null;

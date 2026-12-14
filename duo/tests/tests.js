@@ -60,8 +60,8 @@ test('위험 직전 돌진 보상 및 입력 버퍼',()=>{
 });
 test('별 낙하 예고 후 이동하면 피해를 피한다',()=>{
   for(const move of [false,true]){
-    const g=game();g.time=90;step(g,dt);check(g.star&&g.hp===10);
-    run(g,75,move?{x:1}:{});check(!g.star&&g.hp===(move?10:8));
+    const g=game();g.time=11.9;step(g,dt);check(!g.star);run(g,7);check(g.star&&g.hp===10);
+    run(g,35);run(g,40,move?{x:1}:{});check(!g.star&&g.hp===(move?10:8));
   }
 });
 test('밤길 승급은 적 밀도와 보스 체력을 높인다',()=>{
