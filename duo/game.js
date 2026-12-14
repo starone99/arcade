@@ -3,8 +3,8 @@ import {paint,artReady} from './art.js?v=fetch1';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 let g=createGame(),title=true,paused=false,last=0,carry=0,screen='title',drag=null,dash=false,audio;
 const touchUI=matchMedia('(pointer:coarse)').matches;
-$('hint').textContent=touchUI?'드래그로 이동 · 전장을 탭해 공 보내기':'WASD 이동 · 클릭으로 공 보내기 · Space로 부르기';
-const keys=new Set(), descriptions=['주위를 맴돌며 근접 피해','일직선으로 뛰어들어 관통','강화할수록 자주 회복'];
+$('hint').textContent=touchUI?'드래그 이동 · 탭 보내기':'WASD 이동 · 클릭 보내기 · Space 호출';
+const keys=new Set(), descriptions=['궤도 피해','직선 관통','체력 회복'];
 const collectionKey='arcade.duo.relics.v1';
 let collection=[];
 try{
@@ -54,9 +54,12 @@ function sync(){
   $('pause').hidden=title||!['intro','wave','boss'].includes(g.phase);
   const dog=g.dog;
   $('dash').disabled=paused||!['wave','boss'].includes(g.phase)||dog.cool>0||dog.state==='back';
-  $('dash').textContent=dog.cool>0?'준비 '+dog.cool.toFixed(1)+'초':dog.state==='back'?'돌아오는 중':dog.state==='follow'?'앞으로 보내기':'휘파람 · 부르기';
+  $('dash').textContent=dog.cool>0?'준비 '+dog.cool.toFixed(1)+'초':dog.state==='back'?'귀환':dog.state==='follow'?'보내기':'부르기';
+  $('dash').dataset.symbol=dog.state==='follow'?'ball':'whistle';
   const t=Math.min(600,Math.floor(g.time));
-  $('hud').textContent=title?'멍멍 생존단':Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'　♥ '+g.hp+'　Lv.'+g.level;
+  $('hud').hidden=title;
+  $('timer').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+  $('life').textContent=g.hp;$('level').textContent='Lv.'+g.level;
   $('meters').hidden=title;$('health').value=g.hp;$('xp').max=levelCost(g.level);$('xp').value=g.xp;
   if(state===screen)return;
   screen=state;clearInput();const panel=$('panel');
@@ -64,14 +67,14 @@ function sync(){
   if(panel.hidden)return;
   panel.replaceChildren();const h=document.createElement('h2'),p=document.createElement('p'),buttons=document.createElement('div');
   buttons.id='choices';panel.append(h,p,buttons);
-  function button(label,action){const b=document.createElement('button');b.textContent=label;b.onclick=action;buttons.append(b);}
-  if(state==='choice'){h.textContent='함께할 친구를 골라줘';skills.forEach((s,i)=>button(s+' +1 · '+descriptions[i],()=>{upgrade(g,i);sync();}));}
+  function button(label,action,symbol){const b=document.createElement('button');b.textContent=label;b.onclick=action;if(symbol!==undefined)b.dataset.symbol=symbol;buttons.append(b);}
+  if(state==='choice'){h.textContent='친구 선택';skills.forEach((s,i)=>button(s+' +1 · '+descriptions[i],()=>{upgrade(g,i);sync();},'friend'+i));}
   if(state==='treasure'){
-    h.textContent='산책길 보물 상자';
-    p.textContent='하나를 골라 이번 판에 장착해. 발견한 기념품은 다음 판에도 하나 가져갈 수 있어.';
-    for(const id of g.offers)button(relics[id][0]+' · '+relics[id][1],()=>{takeRelic(g,id);remember(id);sync();});
+    h.textContent='기념품 선택';
+    p.textContent='다음 판에도 하나 계승';
+    for(const id of g.offers)button(relics[id][0]+' · '+['대기 −1초','반사 +1','지원 가속','범위 +20','회복 +1','귀환 피해 +4'][id],()=>{takeRelic(g,id);remember(id);sync();},'item'+id);
   }
-  if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();});}
+  if(state==='pause'){p.textContent=g.relics.map(i=>relics[i][0]).join(' · ');h.textContent='잠시 쉬는 중';button('계속하기',()=>{paused=false;sync();},'play');}
   if(state==='lost'){h.textContent='다시 한 번, 멍!';p.textContent=g.kills+'마리 처치 · 아슬아슬 회피 '+g.perfect+'회';}
   if(state==='reveal'){
     if(g.ascent===unlockedAscent && unlockedAscent<5){
@@ -86,7 +89,7 @@ function sync(){
     if(collection.length){p.append(document.createElement('br'),'기념품 도감 '+collection.length+' / '+relics.length+'　');buttons.append(kit);}
     const ascent=ascentMenu();ascent.value=String(g.ascent);
     if(unlockedAscent)buttons.append(ascent);
-    button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit,ascent));
+    button(state==='lost'?'다시 도전':'다시 놀기',()=>start(kit,ascent),'play');
   }
   buttons.firstChild?.focus({preventScroll:true});
 }

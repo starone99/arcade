@@ -6,3 +6,22 @@
 .coverCopy{max-height:100%;overflow:auto;align-content:start}.coverCopy>select{max-width:100%}
 .panel:has(#choices){overflow-y:auto;align-content:safe center}
 @media(max-height:520px),(max-width:560px){.coverCopy:has(>select){grid-template-columns:auto auto;align-items:center;gap:4px}.coverCopy:has(>select) h1{font-size:28px}.coverCopy:has(>select) h1 br{display:none}.coverCopy:has(>select) p{display:none}}
+
+#start::before,#pause::before,#pad::before,[data-symbol]::before{
+  content:"";display:inline-block;width:26px;height:26px;margin-right:6px;vertical-align:middle;
+  background-image:url(media/icons.webp);background-size:400% 300%;background-position:var(--ix,0%) var(--iy,0%);background-repeat:no-repeat
+}
+#pause::before{margin:0}#pause{min-width:44px;padding:6px}
+#start,[data-symbol="play"]{--ix:100%;--iy:100%}
+#pause{--ix:66.6667%;--iy:100%}
+#pad{display:flex;align-items:center;--ix:100%;--iy:50%}
+[data-symbol="ball"],[data-symbol="item1"]{--ix:33.3333%}
+[data-symbol="whistle"]{--ix:66.6667%;--iy:50%}
+[data-symbol="item2"]{--ix:66.6667%}
+[data-symbol="item3"]{--ix:100%}
+[data-symbol="item4"]{--iy:50%}
+[data-symbol="item5"]{--ix:33.3333%;--iy:50%}
+[data-symbol^="friend"]::before{background-image:url(media/cast.webp);background-size:300% 200%;background-position:var(--ix) 100%}
+[data-symbol="friend0"]{--ix:0%}[data-symbol="friend1"]{--ix:50%}[data-symbol="friend2"]{--ix:100%}
+[data-symbol="clock"]{--ix:33.3333%;--iy:100%}[data-symbol="heart"]{--iy:100%}
+#hud [data-symbol]::before{width:20px;height:20px;margin:0 3px}
