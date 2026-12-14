@@ -44,8 +44,9 @@ function pose(c,row,frame,x,y,size,flip=false,angle=0,stretch=1,armed=false,swin
   if(!motion.naturalWidth)return;
   c.save();c.translate(x,y);c.scale(flip?-1:1,1);c.rotate(angle);
   c.scale(stretch,1/stretch);
-  if(armed)heldWeapon(c,row,frame,size,swing);
+  if(armed&&row===0)heldWeapon(c,row,frame,size,swing);
   c.drawImage(motion,frame*256,row*256,256,256,-size/2,-size*.90,size,size);
+  if(armed&&row===1)heldWeapon(c,row,frame,size,swing);
   c.restore();
 }
 function hero(c,g,row,x,y,size,end){
