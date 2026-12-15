@@ -1,0 +1,58 @@
+/* A small record sleeve in the settings drawer, never over the stamp pad. */
+#openMusic {width:100%;font-size:15px;text-align:left;color:#473023}
+#openMusic b {margin-left:4px}
+#openMusic strong {font:26px/1 var(--title);margin-right:8px;color:#28695e}
+#musicNow {margin-left:auto;font-size:14px;font-weight:600;color:#1a6256;text-align:right}
+.record {
+  --paper-label:#f4a742;display:inline-block;width:31px;aspect-ratio:1;border:1.5px solid #281f28;
+  border-radius:50%;flex:none;box-shadow:0 2px 0 #5945314d;
+  background:radial-gradient(circle,#311d28 0 7%,var(--paper-label) 9% 38%,transparent 39%),
+    repeating-radial-gradient(circle,transparent 0 3px,#fbeec020 3.5px 4px),
+    conic-gradient(from 15deg,#242336,#595269 45deg,#232334 90deg,#222235 180deg,#72617b 225deg,#232334 275deg,#242336)
+}
+#openMusic i {margin:4px 6px}
+#musicDesk {max-width:454px;padding:18px;border-radius:20px;overscroll-behavior:contain}
+#radioTitle {font-size:27px;line-height:36px;margin:2px 0 14px}
+#sleeve {
+  border-radius:12px;border:1px solid #d0b685;overflow:hidden;isolation:isolate;
+  display:flex;align-items:center;gap:15px;padding:13px 12px 12px;background:#f8e5c2;position:relative
+}
+#sleeve::before {content:'';position:absolute;inset:0 0 auto;height:5px;background:var(--stripe)}
+#musicCover {
+  width:29%;flex:none;aspect-ratio:1.15;transform:rotate(-4deg);border:3px solid white;outline:1px solid #9e805c;
+  box-shadow:1px 2px 0 #947353;background:url(post-evening.webp) center bottom/cover no-repeat;border-radius:3px
+}
+#musicCover[data-deep="0"] {background-image:url(post-shallows.webp);background-size:201% 201%}
+#musicCover[data-deep="land"] {background-image:var(--land-image);background-size:402% 202%}
+#radioTheme {font:24px/1.2 var(--title);color:var(--land-ink,#663624)}
+#radioSong {display:block;margin-top:3px;font-size:14px;line-height:1.3;color:#69472b;text-wrap:balance}
+#recordSides {display:flex;gap:8px;margin-top:12px}
+#recordSides button {
+  display:flex;align-items:center;justify-content:center;flex:1;min-height:56px;gap:6px;
+  background:#fffaf0;border:1px solid #bf955f;border-radius:11px;
+  box-shadow:0 2px #bb9161;font:19px/1 var(--title);color:#512f21
+}
+#recordSides button span {font:600 13px/1.3 "Apple SD Gothic Neo",sans-serif;font-variant-numeric:tabular-nums}
+#musicB i {--paper-label:#7bd1bf}
+#recordSides button[aria-pressed=true] {color:white;background:#215f58;border-color:#1f564f;box-shadow:0 2px #123837}
+#musicDesk p {font-size:14px;line-height:1.5;overflow-wrap:anywhere;margin-top:12px}
+#radioPlayer:not(:empty) {margin-top:10px}
+#radioPlayer iframe,#radioPlayer audio {display:block;width:100%;border:none;border-radius:12px}
+#radioPlayer iframe {height:240px;background:#17121f}
+#musicTools {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#musicTools>*,#localMusic button {min-height:42px;padding:8px 4px;font-size:14px;font-weight:bold;color:#1c6058}
+#musicTools #musicStop,#localMusic #detachPair {color:#912c24}
+#musicDesk details {padding:0;background:none;border:0;border-top:1px dashed #c7a775;border-radius:0;margin-top:12px}
+#localMusic summary {font-size:15px;padding:12px 0;cursor:pointer;color:#664730}
+#localMusic p {margin-top:0}
+#musicBack {min-height:47px;background:#20655c;color:white;font:19px var(--title);border-radius:11px;width:100%;box-shadow:0 3px #113e37;margin:6px 0 3px}
+#musicDesk :focus-visible {outline-color:#1c675d}
+@media(max-width:355px){
+  #musicDesk {padding:12px}
+  #recordSides button {gap:4px}
+  #radioTheme {font-size:21px}
+  #musicNow {font-size:13px}
+  #openMusic i {margin:3px}
+  #recordSides i {width:24px}
+  #musicCover {width:25%}
+}

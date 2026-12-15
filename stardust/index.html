@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#18243f">
+  <meta name="description" content="몰티즈와 도장을 찍고 리트리버와 밤편지를 배달하세요. 별편지 세 권을 모으면 여덟 등불을 밝히는 새 항로가 열립니다.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:site_name" content="작은 오락실">
+  <meta property="og:title" content="달밤 우체국">
+  <meta property="og:description" content="몰티즈와 도장을 찍고 리트리버와 밤편지를 배달해요. 첫 답장은 누구에게서 올까요?">
+  <meta property="og:url" content="https://starone99.github.io/arcade/stardust/">
+  <meta property="og:image" content="https://starone99.github.io/arcade/stardust/cover.jpg">
+  <meta property="og:image:width" content="720">
+  <meta property="og:image:height" content="456">
+  <meta property="og:image:alt" content="달빛 비친 우체국 창구에서 도장과 편지를 든 몰티즈와 리트리버">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>달밤 우체국 · 작은 오락실</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="post-office.png" as="image">
+  <link rel="preload" href="stamp-run.png" as="image">
+  <link rel="preload" href="high-five.png" as="image" fetchpriority="low">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="desk.css">
+  <link rel="stylesheet" href="trench.css">
+  <link rel="stylesheet" href="atlas.css">
+  <link rel="stylesheet" href="radio.css">
+</head>
+<body>
+<main>
+  <header>
+    <a class="back" href="../index.html" aria-label="작은 오락실로 돌아가기">‹</a>
+    <h1><i class="kit logo" aria-hidden="true"></i>달밤 우체국</h1>
+    <button id="album" aria-haspopup="dialog"><i class="kit bookIcon" aria-hidden="true"></i><b>우표첩</b> <span id="albumCount"></span></button>
+    <button id="guide" aria-label="게임 방법" aria-haspopup="dialog" aria-controls="help">?</button>
+    <button id="settingsButton" aria-label="설정" aria-haspopup="dialog" aria-controls="settings">
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 2h4l.7 2.8 1.9.8 2.5-1.5 2.8 3-1.5 2.4.8 1.9 2.1.5v3l-2.7.6-.7 1.7.9 2.1-2.6 2.2-2.4-1.4-1.5.5L14 23h-4l-.6-2.8-1.8-.8-2.3 1.2-2.5-2.7 1.3-2.4-.6-1.8-2.4-.5V10l2.6-.6.8-1.9L3.2 5.4l2.9-2.3L8.5 5l1-.5Z" transform="translate(1 1) scale(.92)"/>
+        <circle cx="12" cy="12" r="3.7"/>
+      </svg>
+    </button>
+  </header>
+  <p id="tabStatus" role="status" hidden>다른 탭에서 근무 중이에요. 해당 탭을 닫으면 여기서 이어집니다.</p>
+  <p id="saveWarning" role="alert" hidden></p>
+  <div class="board">
+    <div class="station">
+      <section class="scene" id="scene" aria-label="우편 창구">
+        <div class="actors">
+          <div id="highFive" aria-hidden="true"></div>
+          <div class="desk" aria-hidden="true"></div>
+          <button id="maltese" aria-label="몰티즈와 도장 찍기" aria-keyshortcuts="Space"><span class="sprite"><span></span></span><span id="stampLabel" class="nameplate"></span></button>
+          <button id="retriever" aria-keyshortcuts="R"><span class="sprite"><span></span></span><span class="nameplate"><span id="partner"></span><span id="paws" aria-hidden="true"><i></i><i></i><i></i></span></span></button>
+          <span id="autoGain" aria-hidden="true" hidden></span>
+          <span id="letter" aria-hidden="true"></span>
+        </div>
+        <div class="skyInfo">
+          <div class="place"><small id="chapter"></small><h2 id="place"></h2></div>
+          <output id="spark"></output>
+          <div class="wallet"><i class="kit coin" aria-hidden="true"></i><strong id="wallet"></strong></div>
+        </div>
+        <div id="burst" aria-hidden="true"></div>
+      </section>
+      <section class="trail" aria-label="배달 경로">
+        <div id="bakeryMap" hidden>
+          <i id="mapMail" class="kit logo" aria-hidden="true"></i>
+          <b id="bakeryCount"></b>
+        </div>
+        <div id="diveTrack" hidden>
+          <i class="deepFriend" aria-hidden="true"></i>
+          <div><b id="diveDepth"></b><span id="diveTip"></span></div>
+          <div id="lights" aria-hidden="true"></div>
+        </div>
+        <div id="constellation" hidden>
+          <svg viewBox="0 0 118 46" aria-hidden="true">
+            <polyline points="6,12 31,6 49,13 64,20 73,39 99,35 110,12 64,20" stroke="#939fc0" stroke-width="1.8" fill="none"/>
+            <polyline id="skyPath" points="6,12 31,6 49,13 64,20 73,39 99,35 110,12 64,20" stroke="#ffcf66" stroke-width="2.2" fill="none"/>
+            <g id="skyDots" fill="#142541" stroke="#adb9d7" stroke-width="1.6">
+              <circle cx="6" cy="12" r="4"/><circle cx="31" cy="6" r="4"/><circle cx="49" cy="13" r="4"/><circle cx="64" cy="20" r="4"/><circle cx="73" cy="39" r="4"/><circle cx="99" cy="35" r="4"/><circle cx="110" cy="12" r="4"/>
+            </g>
+          </svg>
+          <div><b id="skyTitle"></b><span id="skyPerk"></span></div>
+        </div>
+        <div class="between"><b id="goal"></b><span id="stampPrize"></span><strong id="distance"></strong></div>
+        <progress id="road" max="120" aria-label="이번 근무의 배달 진행도"></progress>
+        <ol class="stops">
+          <li id="bakery"><i class="stamp"></i><div><b></b><small></small></div></li>
+          <li id="observatory"><i class="stamp"></i><div><b></b><small></small></div></li>
+          <li id="lighthouse"><i class="stamp"></i><div><b></b><small></small></div></li>
+        </ol>
+      </section>
+    </div>
+    <div class="controls">
+      <section class="magic" id="work">
+        <div id="firstLetter" hidden>
+          <div><small>첫 배달</small><b>골목 빵집으로</b></div>
+          <i class="stamp" aria-hidden="true"></i>
+        </div>
+        <div class="between"><h2>달빛 도장</h2><span id="chain"></span><span id="combo" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="meter" aria-hidden="true"><i></i><span id="lastStamp" hidden></span><em id="needle"></em></div>
+        <button id="cast" aria-describedby="guideText" aria-keyshortcuts="Space"><span class="kit stampTool" aria-hidden="true"></span><span id="castText">도장 찍기</span><kbd aria-hidden="true">Space</kbd></button>
+        <p id="guideText">도장을 찍어 첫 편지를 보내요</p>
+        <small id="express"></small>
+      </section>
+      <section id="supplies">
+        <div class="between">
+          <h2>배달 준비</h2>
+          <span id="income"></span>
+          <select id="plan" aria-label="장비 강화 방식" hidden>
+            <option value="manual">직접 강화</option>
+            <option value="wand">인주 자동 강화</option>
+            <option value="bag">자전거 자동 강화</option>
+            <option value="both">번갈아 자동 강화</option>
+          </select>
+        </div>
+        <div class="shop">
+          <button id="wand"><i class="kit inkTin" aria-hidden="true"></i><b>인주 채우기</b><span></span><small></small><strong></strong></button>
+          <button id="bag"><i class="kit bike" aria-hidden="true"></i><b>자전거 정비</b><span></span><small></small><strong></strong></button>
+        </div>
+      </section>
+      <section id="reward" aria-labelledby="finishTitle" hidden>
+        <div class="receipt"><i class="stamp air"></i><div><h2 id="finishTitle" tabindex="-1"></h2><p id="summary"></p><p id="record"></p></div></div>
+        <p id="unlock" hidden></p>
+        <div class="inbox">
+          <button id="diveLink" hidden aria-haspopup="dialog"></button>
+          <button id="storyLink" hidden aria-haspopup="dialog"></button>
+          <button id="newMail" hidden aria-haspopup="dialog"></button>
+          <button id="newDiary" hidden aria-haspopup="dialog"></button>
+        </div>
+        <button id="openMap" hidden aria-haspopup="dialog" aria-controls="mapDialog">
+          <i class="kit logo" aria-hidden="true"></i><b>다섯 지역 지도</b><span id="mapCount"></span>
+        </button>
+        <fieldset id="routes"><legend>다음 근무 노선<button id="moreRoutes" type="button" aria-expanded="false" hidden>다른 노선</button></legend>
+          <label id="tourOption" hidden><input id="tour" name="nextRoute" type="radio" value="4"><i class="stamp air"></i><b id="tourTitle"></b><span id="tourPrize"></span></label>
+          <label id="diveOption" hidden>
+            <input id="dive" name="nextRoute" type="radio" value="5">
+            <i class="deepFriend" aria-hidden="true"></i>
+            <b>등불해구<small id="diveDest"></small></b><span id="divePrize"></span>
+          </label>
+          <label id="regionOption" hidden>
+            <input id="regionRoute" name="nextRoute" type="radio" value="6">
+            <i class="deepFriend" aria-hidden="true"></i>
+            <b id="regionName"></b><span id="regionPrize"></span>
+          </label>
+        </fieldset>
+        <p id="tourDetail" hidden></p>
+        <div class="between payoutRow">
+          <p id="payout"></p>
+          <button id="share" aria-controls="allocation" aria-expanded="false" hidden>나눠 쓰기</button>
+        </div>
+        <div id="single" class="shop">
+          <button id="seal"><i class="kit goldStamp" aria-hidden="true"></i><b>황금 도장</b><span></span><em></em></button>
+          <button id="wheel"><i class="kit goldWheel" aria-hidden="true"></i><b>달빛 바퀴</b><span></span><em></em></button>
+        </div>
+        <div id="allocation" hidden>
+          <div class="between"><b id="toSeal"></b><b id="toWheel"></b></div>
+          <input type="range" id="slices" aria-label="황금 도장에 쓸 우표 수" min="1" max="2" value="1">
+          <div class="between"><span id="sealPreview"></span><span id="wheelPreview"></span></div>
+          <p id="splitEffect"></p>
+          <button id="split">둘 다 강화하고 출발</button>
+        </div>
+        <small id="startHint">선택하면 출발해요. 우표는 남고 장비와 수당은 초기화돼요.</small>
+      </section>
+    </div>
+  </div>
+  <p id="awayReceipt" role="status" hidden></p>
+  <p id="note" role="status"></p>
+  <p id="arrival" hidden></p>
+</main>
+<dialog id="stampBook" aria-labelledby="stampCount">
+  <form method="dialog"><button aria-label="우표첩 닫기">×</button></form>
+  <div id="albumIndex">
+    <h2 id="stampCount">기념우표첩</h2>
+    <p id="firstPost" hidden><i class="stamp" aria-hidden="true"></i>빵집에 40통을 배달하면<br>빵실이가 답장을 보내요.</p>
+    <div class="records"><div><b>황금 도장</b><span id="sealRecord"></span></div><div><b>달빛 바퀴</b><span id="wheelRecord"></span></div></div>
+    <p id="skyRecord" hidden></p>
+    <button id="diveTab" hidden><i class="deepFriend" aria-hidden="true"></i><span><b>등불해구</b><small id="diveCount"></small></span></button>
+    <button id="diaryTab">
+      <i aria-hidden="true"></i>
+      <span><b id="diaryCount"></b><small id="diaryHint"></small></span>
+    </button>
+    <button id="storyTab" hidden>
+      <i class="stamp" aria-hidden="true"></i>
+      <span><b id="storyName"></b><small id="storyHint"></small></span>
+    </button>
+    <button id="drawerTab" hidden>
+      <i class="souvenir" aria-hidden="true"></i>
+      <span><b>추억 서랍</b><small id="coverHint"></small></span>
+    </button>
+    <div class="between"><h3>동물 친구들의 답장 <span id="lettersCount"></span></h3><button id="allRead" hidden>모두 읽음</button></div>
+    <p id="collection"></p>
+    <div id="letters">
+      <ul id="receivedLetters"></ul>
+      <details id="waitingLetters">
+        <summary>남은 답장 조건<span id="nextLetter"></span></summary>
+        <ul id="lockedLetters"></ul>
+      </details>
+    </div>
+    <details id="friendBook" hidden>
+      <summary>동물 친구 모아 보기 <span id="friendCount"></span></summary>
+      <p>친구를 누르면 서랍에 남겨 둔 물건을 볼 수 있어요.</p>
+      <div id="friendGrid" role="group" aria-label="물건을 남긴 동물 친구들"></div>
+    </details>
+  </div>
+  <section id="deepBook" hidden>
+    <button id="deepBack"></button>
+    <select id="bookRegion" aria-label="지역 편지첩 선택" hidden></select>
+    <h2 id="deepTitle" tabindex="-1"></h2>
+    <div id="deepChart">
+      <p id="deepIntro"></p>
+      <div id="deepList" role="group" aria-label="수심별 해저 편지"></div>
+      <button id="secret" hidden aria-expanded="false" aria-controls="promise">제목의 첫 글자 잇기</button>
+      <p id="promise" hidden></p>
+    </div>
+    <article id="deepReader" hidden>
+      <div id="deepView"><i class="deepFriend" aria-hidden="true"></i></div>
+      <p id="deepPlace"></p>
+      <div aria-live="polite" aria-atomic="true"><p id="deepTo"></p><p id="deepBody"></p><p id="deepSign"></p></div>
+      <button id="deepPeek" aria-controls="deepTrace" aria-expanded="false">
+        <i class="deepGift" aria-hidden="true"></i><span><b id="giftName"></b><small id="giftAction"></small></span>
+      </button>
+      <div id="deepTrace" hidden><p id="deepTale"></p><p id="deepClue"></p></div>
+      <div class="between" id="deepNav"><button id="deepPrev">‹ 이전</button><span id="deepPage"></span><button id="deepNext">다음 ›</button></div>
+    </article>
+  </section>
+  <article id="postcard" hidden>
+    <button id="letterList">‹ 우표첩</button>
+    <i class="stamp" id="letterArt" aria-hidden="true"><i class="resident" id="authorStamp" aria-hidden="true"></i></i>
+    <div id="diaryArt" role="img" hidden></div>
+    <div aria-live="polite" aria-atomic="true">
+      <p id="pageNumber" hidden></p>
+      <h2 id="sender" tabindex="-1"></h2>
+      <p id="byline"></p>
+      <p id="letterBody"></p>
+      <p id="signOff" hidden></p>
+    </div>
+    <button id="inside" hidden>
+      <i class="souvenir" aria-hidden="true"></i>
+      <span id="insideName"></span><b>사연 읽기 ›</b>
+    </button>
+    <div class="between" id="leaf">
+      <button id="earlier" aria-label="이전 답장">‹ 이전</button>
+      <span id="letterNum"></span>
+      <div class="paperChoice">
+        <b id="storyCaption" aria-hidden="true"></b>
+        <select id="storyJump" aria-label="별편지 골라 읽기" hidden></select>
+      </div>
+      <button id="later" aria-label="다음 답장">다음 ›</button>
+    </div>
+  </article>
+  <section id="drawer" aria-labelledby="drawerTitle" hidden>
+    <div class="drawerHeader">
+      <button id="drawerBack">‹ 우표첩</button>
+      <h2 id="drawerTitle">추억 서랍</h2>
+    </div>
+    <div class="trayHead">
+      <button id="prevTray" aria-label="이전 서랍">‹</button>
+      <div class="paperChoice">
+        <b id="trayCaption" aria-hidden="true"></b>
+        <select id="trayJump" aria-label="서랍 고르기"></select>
+      </div>
+      <b id="onlyTray" hidden></b>
+      <button id="nextTray" aria-label="다음 서랍">›</button>
+    </div>
+    <div id="trinkets" role="group" aria-label="모은 물건"></div>
+    <p id="trayHint"></p>
+    <article id="memo" aria-labelledby="memoTitle">
+      <div class="memoHead">
+        <button id="inspectArt" aria-controls="trace"><i class="resident" aria-hidden="true"></i></button>
+        <div>
+          <p id="memoAuthor"></p>
+          <h3 id="memoTitle"></h3>
+          <p id="memoPaper"></p>
+        </div>
+        <button id="favorite" aria-pressed="false" aria-label="우표첩 표지에 꽂기">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21C9 18 2 13.8 2 8.5a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3C22 13.8 15 18 12 21Z"/>
+          </svg>
+          <span>표지</span>
+        </button>
+      </div>
+      <p id="memoText"></p>
+      <button id="peek" aria-controls="trace" aria-expanded="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+        <span></span>
+      </button>
+      <div id="trace" hidden>
+        <p id="traceLine"></p>
+        <button id="postscript" aria-describedby="answer" hidden>
+          <i class="resident" aria-hidden="true"></i>
+          <span><b id="otherWriter"></b><span id="answer"></span></span>
+        </button>
+      </div>
+    </article>
+    <details id="sourceLetter">
+      <summary></summary>
+      <p></p>
+    </details>
+    <span id="drawerStatus" role="status" class="srOnly"></span>
+  </section>
+</dialog>
+<dialog id="mapDialog" aria-labelledby="mapTitle">
+  <form method="dialog"><button aria-label="지역 지도 닫기">×</button></form>
+  <h2 id="mapTitle">다섯 지역 지도</h2>
+  <p id="mapIntro">지역을 고른 뒤 우표로 강화하면 출발해요.</p>
+  <div id="mapGrid"></div>
+  <p id="mapEnding" hidden></p>
+</dialog>
+<dialog id="help" aria-labelledby="helpTitle">
+  <form method="dialog"><button aria-label="도움말 닫기">×</button></form>
+  <h2 id="helpTitle">야간 근무 안내</h2>
+  <button id="skipLesson" hidden>첫 배달 안내 건너뛰기</button>
+  <p>몰티즈나 도장 버튼을 눌러 편지를 보내세요. 스페이스바로도 찍을 수 있어요.</p>
+  <details>
+    <summary>금빛 도장과 함께 배달</summary>
+    <p>바늘이 금빛 줄무늬에 닿으면 3배, 연속 적중은 5배에 보너스가 붙어요. 3번 연속 맞힐 때마다 리트리버가 자동 배달 3회분을 더 실어요.</p>
+    <p>리트리버는 자리를 비워도 2초마다 배달하고 봉투 한 칸씩 채워요. 세 칸이 차면 리트리버를 누르거나 R을 누르세요. 5회분을 더 싣고 다음 도장이 금빛으로 확정돼요.</p>
+    <p id="starGuide" hidden>둘째 날부터는 금빛 가운데 ★가 나타나요. 별까지 맞히면 리트리버가 한 칸 더 빨리 준비돼요.</p>
+  </details>
+  <details>
+    <summary>장비와 영구 강화</summary>
+    <p>배달 한 통에 1냥, 경유지마다 특별 수당 8냥을 받아요. 마지막 배달을 마치면 우표로 영구 강화할 수 있어요. 긴 노선에서는 경유지마다 금빛 구간이 바뀌어요.</p>
+    <p>두 번째 근무부터 자동 강화를 선택할 수 있어요. 수당이 모이면 고른 장비를 바로 사요. 자리를 비우거나 새 근무를 시작해도 설정이 유지돼요.</p>
+    <p>밤하늘 노선을 완주하면 별자리 배달이 열려요. 일곱 별을 이으면 그다음부터 매 근무 첫 도장이 금빛으로 시작해요.</p>
+    <p id="storyGuide" hidden>별을 하나 밝힐 때마다 별편지가 한 편씩 우표첩에 모여요. 일곱 편씩 세 권까지, 읽고 싶을 때 펼쳐 보세요. 다음 배달은 바로 시작해도 돼요.</p>
+    <p id="deepGuide" hidden>별편지 21편을 모으면 완주 후 등불해구로 갈 수 있어요. 금빛을 세 번 연속 찍을 때마다 등불이 켜지고 목표의 3%를 더 배달해요. 별자리와 해구는 각각 이어서 갈 수 있어요.</p>
+    <p id="regionGuide" hidden>여덟 등불을 모두 켜면 다섯 지역 지도에서 다음 배달지를 고를 수 있어요. 우표첩에서 지역을 바꿔 편지를 다시 읽어 보세요.</p>
+    <p>노선마다 처음 완주하면 동네 일기가 한 장씩 열려요. 답장 12통을 모으고 북두칠성을 완성하면 우표첩에서 마지막 장을 볼 수 있어요.</p>
+  </details>
+  <p id="credit">문랩 스튜디오의 몰티즈와 리트리버를 바탕으로 만든 비공식 팬 게임입니다.</p>
+</dialog>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <form method="dialog"><button aria-label="설정 닫기">×</button></form>
+  <h2 id="settingsTitle">설정</h2>
+  <div class="soundRow">
+    <button id="sound" aria-label="게임 효과음" hidden>
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 9h4l5-4v14l-5-4H3z"/>
+        <path class="audible" d="M16 8q4 4 0 8m3-11q7 7 0 14"/>
+        <path class="muted" d="m16 10 5 5m0-5-5 5"/>
+      </svg><span></span>
+    </button>
+    <label class="volume">효과음 <input id="volume" type="range" min="0" max="100" step="5"><span></span></label>
+  </div>
+  <button id="openMusic" class="soundRow" aria-haspopup="dialog" aria-controls="musicDesk">
+    <i class="record" aria-hidden="true"></i>
+    <b>배경음악</b><span id="musicNow"></span><strong aria-hidden="true">›</strong>
+  </button>
+  <label><input id="slow" type="checkbox"> 바늘 천천히 움직이기</label>
+  <label><input id="assist" type="checkbox" aria-describedby="assistHelp"> 금빛 도장 예약하기</label>
+  <p id="assistHelp">버튼을 누르면 다음 금빛 칸에서 한 번 찍어요. 기다리는 중에 다시 누르면 취소돼요.</p>
+  <details id="backups">
+    <summary>저장 기록 옮기기</summary>
+    <p>진행 상황은 이 브라우저에 자동으로 저장돼요. 다른 기기나 브라우저에서 이어 하려면 기록을 파일로 옮기세요.</p>
+    <div class="backupButtons">
+      <button id="download">파일 저장</button>
+      <button id="upload">불러오기</button>
+      <button id="previous" hidden>이전 기록</button>
+    </div>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <p id="backupAccess" role="status" hidden>플레이 중인 탭에서 기록을 불러올 수 있어요.</p>
+    <p id="backupMessage" role="status"></p>
+    <div class="backupButtons" id="confirmLoad" hidden>
+      <button id="cancelImport">취소</button>
+      <button id="replaceSave">이 기록으로 교체</button>
+    </div>
+  </details>
+  <div id="resetRow">
+    <button id="restoreReset" hidden>초기화 전 기록 복구</button>
+    <button id="resetGame" aria-haspopup="dialog">기록 초기화</button>
+  </div>
+  <p id="resetStatus" role="status" hidden></p>
+</dialog>
+<dialog id="musicDesk" aria-labelledby="radioTitle">
+  <form method="dialog"><button aria-label="배경음악 닫기">×</button></form>
+  <h2 id="radioTitle">우체국 라디오</h2>
+  <div id="sleeve">
+    <i id="musicCover" aria-hidden="true"></i>
+    <div><h3 id="radioTheme"></h3><span id="radioSong"></span></div>
+  </div>
+  <div id="recordSides" aria-label="두 곡 중 선택" role="group">
+    <button id="musicA" aria-pressed="false"><i class="record" aria-hidden="true"></i>A면 <span></span></button>
+    <button id="musicB" aria-pressed="false"><i class="record" aria-hidden="true"></i>B면 <span></span></button>
+  </div>
+  <p id="musicHint" role="status"></p>
+  <div id="radioPlayer"></div>
+  <div id="musicTools">
+    <a id="musicLink" href="#" rel="noopener noreferrer" target="_blank" hidden>Suno에서 열기 ↗</a>
+    <button id="musicStop" hidden>재생 종료</button>
+  </div>
+  <details id="localMusic">
+    <summary>내 파일로 연속 재생</summary>
+    <p>이 지역에서 들을 음원 파일 두 개를 고르세요. 이 탭에서만 두 곡을 번갈아 재생해요. 파일은 외부로 보내지 않아요.</p>
+    <input type="file" id="radioFiles" accept="audio/*" multiple hidden>
+    <button id="choosePair">두 곡 고르기</button>
+    <button id="detachPair" hidden>연결 해제</button>
+    <p id="pairNote" role="status" hidden></p>
+  </details>
+  <button id="musicBack">배달로 돌아가기</button>
+</dialog>
+<dialog id="resetPrompt" aria-labelledby="resetTitle" aria-describedby="resetCopy">
+  <h2 id="resetTitle"></h2>
+  <p id="resetSummary"></p>
+  <p id="resetCopy"></p>
+  <div class="backupButtons">
+    <button id="cancelReset" autofocus>취소</button>
+    <button id="confirmReset">처음부터 시작</button>
+  </div>
+</dialog>
+<script src="art.js"></script>
+<script src="foley.js"></script>
+<script src="sound.js"></script>
+<script src="deep-letters.js"></script>
+<script src="dew-ice.js"></script>
+<script src="cloud-rain.js"></script>
+<script src="regions.js"></script>
+<script src="delivery.js"></script>
+<script src="keepsakes.js"></script>
+<script src="depths.js"></script>
+<script src="routes.js"></script>
+<script src="drawer.js"></script>
+<script src="backup.js"></script>
+<script src="radio.js"></script>
+<script src="game.js"></script>
+<script src="restart.js"></script>
+</body>
+</html>

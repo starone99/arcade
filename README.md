@@ -6,6 +6,7 @@
 
 | 게임 | 경로 | 장르 |
 |---|---|---|
+| 달밤 우체국 | [`/stardust/`](https://starone99.github.io/arcade/stardust/) | 편지 배달 인크리멘탈, 확장 지역 5곳 |
 | 용사 리트리버 | [`/duo/`](https://starone99.github.io/arcade/duo/) | 발도장 수집 액션 |
 | 카피바라 온천 마을 | [`/onsen/`](https://starone99.github.io/arcade/onsen/) | 3D 힐링 퍼즐, 100 스테이지 (three.js) |
 | 데굴데굴 귤 상자 | [`/roll/`](https://starone99.github.io/arcade/roll/) | 3D 굴리기 퍼즐, 100 스테이지 (three.js) |

@@ -1,0 +1,174 @@
+/* The settings desk keeps progress controls out of the instruction booklet. */
+#settingsButton {display:grid;place-items:center;padding:0}
+#settingsButton svg {overflow:visible}
+#settings,#help,#resetPrompt,#mapDialog {border-radius:20px;color:#472f24;overscroll-behavior:contain}
+#settings h2,#help h2,#resetTitle,#mapTitle {font-size:28px}
+#settings>label,.soundRow {
+  display:flex;align-items:center;gap:9px;min-height:48px;padding:9px 13px;
+  border-radius:12px;border:1px solid #c9ae7b;background:#faedce;margin-top:10px
+}
+#settings>label {cursor:pointer}
+#settings input[type=checkbox] {width:21px;height:21px;flex:none;margin:0}
+#settings .soundRow {padding:5px;gap:6px}
+#settings .soundRow:has(#sound[hidden]) {display:none}
+#settings .volume {background:none;flex:1;min-width:0;gap:4px;padding:4px;margin:0}
+#settings #sound {color:white;background:#266c60;border-radius:9px;width:43px;height:42px;flex:none}
+#settings #sound[aria-pressed=false] {background:#765649}
+#settings #volume {width:0}
+#settings #backups {margin-top:18px;border-style:dashed;background:#fffdf4}
+#settings #backups summary {color:#17594d;min-height:44px}
+#settings #backups p {font-size:14px}
+#settings :focus-visible,#mapDialog :focus-visible,#resetPrompt :focus-visible {outline-color:#155d56}
+#resetRow {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:18px;padding-top:16px;border-top:1px dashed #b39163}
+#resetRow button {border-radius:9px;font-weight:700;font-size:15px;padding:9px 14px;min-height:44px}
+#resetGame {color:#a13326;box-shadow:inset 0 0 0 1.5px #c98765;background:#ffeddf}
+#restoreReset {background:#dcefe5;color:#14574e}
+#resetGame:disabled,#restoreReset:disabled {opacity:.5}
+#resetStatus {font-size:14px;color:#882c1b}
+#resetPrompt {max-width:min(94vw,408px);background:#fffae9}
+#resetSummary {font:18px/1.3 var(--title);color:#78451d;background:#f6e5c8;padding:13px;border-radius:10px}
+#resetCopy {line-height:1.6;text-wrap:pretty}
+#resetPrompt .backupButtons {margin-top:19px}
+#resetPrompt button {min-height:46px;font-size:16px}
+#resetPrompt #cancelReset {background:#e7d7ba;color:#493829}
+#confirmReset {background:#a23b2c}
+@media(max-width:351px) {
+  #settings,#resetPrompt {padding:15px}
+  #resetRow button,#resetPrompt button {font-size:14px;padding-inline:8px}
+  #settings h2,#help h2,#resetTitle {font-size:24px}
+}
+
+/* Illustrated route selector. Each thumbnail is the player's next stop. */
+[data-area="dew"], body[data-land="dew"] {
+  --land-ink:#3a6436;--land-dark:#29492d;--land-wood:#d0dd8e;--land-lip:#e4efac;
+  --land-image:url(atlas-dew-places.webp);
+  --land-friends:url(atlas-dew-friends.webp);
+}
+[data-area="ice"], body[data-land="ice"] {
+  --land-ink:#2c5981;--land-dark:#1d3957;--land-wood:#98d3f2;--land-lip:#d2efff;
+  --land-image:url(atlas-ice-places.webp);
+  --land-friends:url(atlas-ice-friends.webp);
+}
+[data-area="cloud"], body[data-land="cloud"] {
+  --land-ink:#835378;--land-dark:#543960;--land-wood:#e6b9bc;--land-lip:#ffe5d3;
+  --land-image:url(atlas-cloud-places.webp);
+  --land-friends:url(atlas-cloud-friends.webp);
+}
+[data-area="rain"], body[data-land="rain"] {
+  --land-ink:#12634d;--land-dark:#133c3a;--land-wood:#84c9a4;--land-lip:#ceead7;
+  --land-image:url(atlas-rain-places.webp);
+  --land-friends:url(atlas-rain-friends.webp);
+}
+[data-area="deep"] {--land-ink:#145b70;--land-dark:#162644}
+:is(#scene,#deepView,.underwater)[data-deep="land"] {background-image:var(--land-image);background-size:402% 202%;background-repeat:no-repeat}
+#scene[data-deep="land"]::after {display:none}
+#scene[data-deep="land"]::before {
+  box-shadow:inset 0 0 0 4px var(--land-ink),inset 0 0 0 7px #ffe7b3,inset 0 0 0 9px #56382d;
+  background:linear-gradient(180deg,transparent 45%,#412c252e 90%)
+}
+#scene[data-deep="land"].lit::before {background:radial-gradient(ellipse at 50% 75%,#fffbd589,transparent 65%)}
+body.diving:not([data-land="deep"])::before {
+  background:linear-gradient(#162138b5,#132135b0),var(--land-image) 0 0 / 400% 200%;
+}
+body.diving:not([data-land="deep"]) {background-color:var(--land-dark)}
+body.diving:not([data-land="deep"]) .desk {background:var(--land-wood);box-shadow:inset 0 4px var(--land-lip),inset 0 -4px #30251e5e}
+body.diving:not([data-land="deep"]) .actors::before {background:var(--land-lip)}
+body.diving:not([data-land="deep"]) #diveTrack {color:var(--land-dark)}
+body.diving:not([data-land="deep"]) .stops .next::before {background:var(--land-wood);border-color:var(--land-ink)}
+.deepFriend[data-area]:not([data-area="deep"]) {background-image:var(--land-friends)}
+.deepGift:not([data-area="deep"]) {background-size:400% 400%}
+.deepGift:is([data-area="dew"],[data-area="ice"]) {background-image:url(atlas-petals.webp)}
+.deepGift:is([data-area="cloud"],[data-area="rain"]) {background-image:url(atlas-feathers.webp)}
+#scene[data-deep]~.trail #diveTrack .deepFriend {width:54px;filter:drop-shadow(0 2px 0 #ceab7a7a)}
+#bookRegion {
+  display:block;width:100%;min-height:42px;padding:6px 12px;border-radius:10px;
+  font:17px var(--title);color:var(--land-dark);border:1px solid var(--land-ink);background:#fffdf4
+}
+#deepBook #deepList {background:linear-gradient(var(--land-ink),var(--land-dark) 97%);box-shadow:inset 0 0 0 2px var(--land-dark)}
+#deepList button small {color:#fff2d6}
+#deepList button:disabled {opacity:.72}
+#deepBook :is(#deepTitle,#deepBack,#deepSign,#deepTo,#deepPlace,#secret) {color:var(--land-ink)}
+#deepBook:has(#bookRegion:not([hidden])) #deepTitle {display:none}
+#deepBook:has(#bookRegion:not([hidden])) #deepIntro {margin-top:12px}
+#deepBook #deepPeek {color:var(--land-dark);background:var(--land-lip,#ddf4e8);border-color:var(--land-ink)}
+#deepBook #deepNav button:enabled {background:var(--land-ink)}
+#routes #regionOption {
+  color:#fff8e5;background:var(--land-dark);
+  border:2px solid var(--land-dark);box-shadow:inset 0 0 0 1px #fff4b15c
+}
+#routes #regionOption:has(input:checked) {background:var(--land-ink);box-shadow:inset 0 0 0 1px #ffe48e}
+#routes #regionRoute:checked {background:#16443e; border-color:#ffefa9}
+#routes #regionName {font:19px var(--title)}
+#routes #regionName small {display:block;color:#fff2d2;font:600 13px/1.35 "Apple SD Gothic Neo",sans-serif}
+#routes #regionPrize {color:#ffe189;white-space:nowrap}
+#openMap {
+  margin:9px 0;width:100%;min-height:51px;padding:4px 12px;display:flex;gap:8px;align-items:center;
+  color:#60351a;border:2px solid #945c2f;border-radius:10px;text-align:left;
+  background:#ffe1a4 url(post-map.webp) center center/cover;box-shadow:0 2px #ae7141;
+  position:relative;isolation:isolate;
+}
+#openMap::before {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#ffe2acff,#ffeabfe8 50%,#ffe6b56e);border-radius:9px;z-index:-1}
+#openMap i {width:34px}
+#openMap b {font:20px var(--title)}
+#mapCount {margin-left:auto;color:#fff4db;font:16px var(--title);padding:5px 8px;background:#754123;border-radius:7px}
+#openMap:active {translate:0 2px;box-shadow:none}
+#mapDialog {width:min(94vw,536px);max-height:95svh;padding:19px;background:#fff6dd}
+#mapTitle {margin:5px 0 11px}
+#mapIntro,#mapEnding {font-size:14px;margin:8px 0 14px;color:#614629}
+#mapGrid {display:grid;gap:9px}
+#mapGrid button {
+  display:grid;grid-template-columns:35% 1fr;text-align:left;align-items:stretch;
+  min-height:95px;border-radius:12px;border:2px solid #c9aa7b;box-shadow:0 2px #cdae80;
+  background:#fffcf1;position:relative;
+}
+#mapGrid button[aria-pressed=true] {border-color:var(--land-ink);background:#f8fbeb;box-shadow:0 2px var(--land-ink)}
+#mapGrid button[aria-pressed=true]::after{
+  content:'선택';position:absolute;top:4px;left:4px;padding:3px 6px;font:14px var(--title);
+  border-radius:7px;color:#fffce7;background:var(--land-dark)
+}
+#mapGrid .underwater {border-radius:9px 0 0 9px;position:relative;border-right:1px solid #866445}
+#mapGrid .deepFriend {position:absolute;width:55px;bottom:3px;right:-11px;
+  filter:drop-shadow(1px -2px white) drop-shadow(-1px 2px white) drop-shadow(0 2px 1px #48352f5c)}
+#mapGrid button>span {padding:10px 10px 9px 20px;align-self:center}
+#mapGrid b {font:21px/1.1 var(--title);color:var(--land-ink)}
+#mapGrid small {float:right;color:var(--land-dark);font:16px var(--title)}
+#mapGrid strong {display:block;margin:2px 0;color:#473d32;font-size:14px}
+#mapGrid span span {display:block;font-size:13px;line-height:1.28;color:#68533e}
+@media (hover:hover) {
+  #mapGrid button:hover {border-color:var(--land-ink);translate:0 -1px}
+  #openMap:hover {filter:brightness(1.05)}
+}
+@media(max-width:440px) {
+  #mapDialog {padding:12px}
+  #mapTitle {font-size:24px}
+  #mapGrid button {min-height:88px;grid-template-columns:32% 1fr}
+  #mapGrid b {font-size:18px}
+  #mapGrid small {font-size:14px}
+  #mapGrid span span {font-size:12px}
+  #mapGrid button>span {padding:9px 7px 9px 15px}
+  #mapGrid .deepFriend {width:46px}
+  #openMap {padding-inline:7px;gap:5px}
+  #openMap b,#routes #regionName {font-size:17px}
+  #regionOption i {width:39px}
+  #mapCount {font-size:14px}
+  #scene[data-deep]~.trail #diveTrack .deepFriend {width:44px}
+}
+@media(max-width:335px) {
+  #openMap i {display:none}
+  #mapGrid b {font-size:16px}
+  #mapGrid small {font-size:12px}
+  #mapGrid strong {font-size:13px}
+  #mapGrid button {grid-template-columns:27% 1fr}
+  #routes #regionOption {padding-inline:4px;gap:4px}
+  #regionOption i {width:30px}
+  #routes #regionName small {font-size:11px}
+}
+@media(max-height:440px) and (min-width:600px) {
+  #mapDialog {width:min(96vw,840px);padding:12px}
+  #mapGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #mapGrid button {min-height:84px}
+  #mapGrid b {font-size:17px}
+  #mapGrid span span {font-size:12px}
+  #mapGrid button>span {padding:7px 8px 7px 16px}
+  #mapGrid .deepFriend {width:39px}
+}

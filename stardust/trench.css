@@ -1,0 +1,131 @@
+/* Brass portholes, illuminated stops and the separate log of trench letters. */
+.scene[data-route][data-deep],#deepView,.underwater { background-size:201% 201%; background-repeat:no-repeat }
+#reward .receipt .underwater {aspect-ratio:1.25}
+.scene[data-route][data-deep="0"],#deepView[data-deep="0"],.underwater[data-deep="0"] { background-image:url(post-shallows.webp) }
+.scene[data-route][data-deep="1"],#deepView[data-deep="1"],.underwater[data-deep="1"] { background-image:url(post-depths.webp) }
+/* The regular night and dawn backgrounds set their positions with priority. */
+#scene[data-deep] { background-position:var(--seascape)!important }
+#scene[data-deep]::before {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(180deg,#003d6300 44%,#06294588 78%,#082c3b90);
+  box-shadow:inset 0 0 0 5px #21556c,inset 0 0 0 8px #fdc678,inset 0 0 0 10px #5c382b;
+}
+#scene[data-deep].lit::before { background:radial-gradient(ellipse at 50% 70%,#ffe49f99,transparent 70%) }
+#scene[data-deep]::after {
+  content:''; pointer-events:none; position:absolute; inset:2% 2% 20%;
+  background:radial-gradient(circle at 10% 70%,#dcffff24 0 5px,#d7ffffac 6px,transparent 7px),
+    radial-gradient(circle at 8% 62%,#dcffffaa 0 2px,transparent 3px),
+    radial-gradient(circle at 89% 48%,#dcffff22 0 6px,#dcffffaa 7px,transparent 8px),
+    radial-gradient(circle at 93% 40%,#dcffffaa 0 3px,transparent 4px),
+    radial-gradient(circle at 53% 22%,#dcffffaa 0 2px,transparent 3px);
+}
+@media (prefers-reduced-motion:no-preference) {
+  #scene[data-deep]::after { animation:rising 5s linear infinite }
+  @keyframes rising { 0% {opacity:0;transform:translateY(28%)} 30%,65% {opacity:1} 100% {opacity:0;transform:translateY(-30%)} }
+}
+body.diving::before { background:linear-gradient(#021e49bb,#001d31cc),url(post-depths.webp) top left/200% 200% }
+body.diving .desk { background:#93d2c9; box-shadow:inset 0 4px #cefff3,inset 0 -4px #4c949d }
+body.diving .actors::before { background:#dff7e7 }
+body.diving .nameplate { color:#112f3d }
+body.diving #retriever.ready .nameplate {color:white}
+.deepFriend,.deepGift { display:block; aspect-ratio:1; flex:none; width:50px; background:no-repeat left top/400% 200% }
+.deepFriend { background-image:url(post-locals.webp) }
+.deepGift { background-image:url(post-traces.webp) }
+#diveTrack {display:flex; align-items:center; gap:10px; margin-bottom:11px; padding-bottom:10px; border-bottom:1px dashed #98b6b0; text-align:left; color:#165259}
+#diveTrack b {display:block; font:20px var(--title)}
+#diveTip {font-size:14px; display:block}
+#lights {display:grid; grid-template-columns:repeat(4,10px); gap:6px; margin-left:auto}
+#lights i {background:#27495c; border-radius:50%; width:10px; height:10px; border:1px solid #0f394e}
+#lights i.burning {background:#ffe373; border-color:#b95527; box-shadow:0 0 0 2px #ffd7776b}
+#lights .flicker {background:#42cabb; border-color:#17514c}
+.diving .seaStop {display:none}
+.diving .stops li {min-width:0}
+.diving .stops b {white-space:normal}
+.diving .stops li::before {content:'';flex:none; width:10px; height:10px; background:#6993a2; border:2px solid #245562; border-radius:50%}
+.diving .stops li.arrived::before {background:#ffe376}
+.diving .stops li.next::before {background:#5bd6c2}
+#routes #diveOption {background:#163952; color:#f5fded; border-color:#163952; position:relative; overflow:hidden}
+#routes #diveOption:has(input:checked) {background:#0d4c5c; border-color:#65d8c0;box-shadow:0 0 0 1px #184349}
+#diveOption b {font:19px var(--title)}
+#diveOption b small {display:block; font:600 13px/1.35 "Apple SD Gothic Neo",sans-serif; color:#b8eeec}
+#routes #divePrize {color:#ffdf87; font-weight:700; white-space:nowrap}
+#diveOption i {width:48px}
+#diveLink {color:#075f70}
+#diveTab {
+  width:100%; padding:9px; margin-top:12px; display:flex; align-items:center; gap:10px; text-align:left;
+  background:#143e55; border:1px solid #2b556b; color:#ffdf95; border-radius:12px;
+}
+#diveTab b {font:20px var(--title)}
+#diveTab small {display:block; color:#ddfafa}
+#diveTab i {width:60px}
+#diveTab::after {content:'›'; margin-left:auto; font:26px var(--title)}
+#stampBook:has(#deepBook:not([hidden])) {background:#fff8e7; border:2px solid #a6d6ca}
+#deepBook {color:#293844}
+#deepTitle {text-align:center; color:#154e60; font-size:27px; margin:5px 0 9px}
+#deepBack {font:18px var(--title);color:#17626c;min-height:42px}
+#deepIntro {text-align:center; color:#305761; margin:0 0 14px; font-size:14px}
+#deepList {
+  background:radial-gradient(ellipse at 70% 2%,#2a8192,transparent 38%),linear-gradient(#145b70,#102343 96%);
+  border-radius:15px; padding:7px 12px; box-shadow:inset 0 0 0 3px #113750;
+}
+#deepList button {
+  width:100%; min-height:62px; display:grid; align-items:center; text-align:left; grid-template-columns:58px 1fr 26px;
+  grid-template-rows:1fr 1fr; column-gap:9px; border-bottom:1px dashed #c2f3f03b;
+  color:#fff7d6; position:relative;
+}
+#deepList button:last-child {border:none}
+#deepList button[aria-current] {background:#95e1f319; box-shadow:0 0 0 2px #8be2dc99; border-radius:7px}
+#deepList button[aria-current]::after {content:'◆';color:#ffe381}
+#deepList button:focus-visible {outline:3px solid #ffdf79; outline-offset:1px}
+#deepList button i {grid-area:1/1/3/2; justify-self:center; filter:drop-shadow(0 1px 1px #54acc1)}
+#deepList b {font:18px/1.1 var(--title); align-self:end}
+#deepList small {color:#b8e8f1; grid-area:2/2; font-size:13px; align-self:start; margin-top:3px}
+#deepList button::after {content:'›';font:24px var(--title); grid-area:1/3/3/4; text-align:center}
+#deepList button:disabled {color:#c9dce0}
+#deepList button:disabled::after {content:''}
+#deepList button:disabled i {width:18px;height:18px;border:2px solid #86b7c5;background:#183852;border-radius:50%; box-shadow:0 0 0 4px #ffffff12}
+#secret {width:100%;font:17px var(--title);min-height:44px;color:#1b666a;margin-top:8px}
+#promise {margin:0 0 10px;text-align:center;color:#925036;font:23px var(--title)}
+#deepView {position:relative; aspect-ratio:1.75; border:5px solid #fff; border-radius:10px; box-shadow:0 3px 9px #0003; width:min(100%,54svh); margin:12px auto 16px}
+#deepView i {position:absolute; bottom:-11%; right:0; width:31%;filter:drop-shadow(1px -2px white) drop-shadow(-2px 1px white) drop-shadow(0 3px 2px #14294055)}
+#deepReader p {line-height:1.65; text-wrap:pretty; margin:10px 0}
+#deepReader #deepPlace {font-size:14px;text-align:center;color:#255d65}
+#deepReader #deepTo,#deepReader #deepSign {font:18px/1.24 var(--title);color:#1b5e68}
+#deepReader #deepSign {font-size:16px; text-align:right}
+#deepPeek {display:flex;align-items:center;width:100%;text-align:left;gap:10px;color:#094653;background:#ddf4e8;border:1px dashed #43857c;padding:6px 10px;border-radius:12px}
+#deepPeek b {display:block; font:18px/1.35 var(--title)}
+#deepPeek::after {content:'▾';margin-left:auto}
+#deepPeek[aria-expanded=true]::after {content:'▴'}
+#deepTrace {font-size:15px;padding:2px 13px;background:#f4ebd6;border-radius:10px;white-space:pre-line}
+#deepReader #deepClue {border-top:1px dashed #bea374;color:#684224;padding-top:9px}
+#deepNav {margin-top:14px;color:#244e5c}
+#deepNav button {font:17px var(--title);min-height:42px; background:#19575d;color:white;border-radius:11px;padding:7px 11px}
+#deepNav button:disabled {background:#e2dfd5;color:#514e48}
+@media(max-width:440px),(max-height:650px){
+  #diveTrack {gap:6px;padding-bottom:5px;margin-bottom:6px}
+  #diveTrack b {font-size:16px}
+  #diveTrack i.deepFriend {width:42px}
+  #diveTip {font-size:12px}
+  #diveOption i {width:38px}
+  #diveOption b {font-size:16px}
+  #diveOption b small {font-size:12px}
+  #deepTitle {font-size:23px}
+  #deepList button {grid-template-columns:49px 1fr 18px;gap:3px 6px;min-height:56px}
+  #deepList b {font-size:16px}
+  #deepList small {font-size:12px}
+  #deepList .deepFriend {width:46px}
+}
+@media(max-width:360px),(max-height:375px){
+  #lights {display:none}
+  #deepList {padding-inline:7px}
+  .diving .stops li::before {display:none}
+  #routes #diveOption {gap:3px;padding-inline:4px}
+  #diveOption .deepFriend {width:27px}
+}
+@media(max-height:440px) and (min-width:600px) {
+  #stampBook:has(#deepBook:not([hidden])) {width:min(96vw,810px)}
+  #deepList {display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+  #deepView {float:left; margin:0 18px 15px 0; width:39%; aspect-ratio:1.5}
+  #deepPeek,#deepNav {clear:both}
+  #deepTitle {margin-top:-37px; padding:0 112px}
+}
